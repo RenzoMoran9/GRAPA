@@ -239,7 +239,7 @@ const PRUEBAS = {
     afirmar(await page.textContent('#sinGuardarTexto') === '15 sin guardar', 'dice cuántos faltan');
   },
 
-  async 'tableros: con muchas pestañas, las flechas y arrastrar llevan a las de los lados'({ page }) {
+  async 'tableros: con muchas pestañas, las flechas y la rueda llevan a las de los lados'({ page }) {
     for (let i = 1; i <= 12; i++) {
       if (i > 1) await page.click('#btnTableroNuevo');
       await abrir(page, ['Doc ' + i, 1]);
@@ -259,20 +259,84 @@ const PRUEBAS = {
     await page.click('#tablerosDer');
     await page.waitForTimeout(450);
     afirmar((await tira()).sl > 50, 'la flecha derecha avanza', await tira());
-    // arrastrar la tira la mueve sin cambiar de tablero
+    // la rueda del ratón también la corre de lado, sin cambiar de tablero
     const antes = await titulo(page);
     const caja = await page.locator('#tablerosLista').boundingBox();
     const desde = (await tira()).sl;
     await page.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(caja.x + caja.width / 2 + 120, caja.y + caja.height / 2, { steps: 6 });
-    await page.mouse.up();
+    await page.mouse.wheel(0, -200);
     await page.waitForTimeout(200);
-    afirmar((await tira()).sl < desde - 80, 'arrastrar a la derecha muestra las de la izquierda', [desde, await tira()]);
+    afirmar((await tira()).sl < desde - 80, 'la rueda muestra las de la izquierda', [desde, await tira()]);
     afirmar((await titulo(page)) === antes, 'y no cambia de tablero', await titulo(page));
     // un clic de verdad sí cambia
     await page.click('#tablerosLista .tablero:nth-child(1)');
     afirmar((await titulo(page)) === 'Doc 1', 'un clic lleva a esa', await titulo(page));
+  },
+
+  async 'tableros: las pestañas se cambian de sitio arrastrándolas o con Ctrl+Mayús+flecha'({ page }) {
+    for (let i = 1; i <= 4; i++) {
+      if (i > 1) await page.click('#btnTableroNuevo');
+      await abrir(page, ['Doc ' + i, 1]);
+    }
+    const nombres = () => page.$$eval('#tablerosLista .tablero .tablero-nombre', (x) => x.map((n) => n.textContent));
+    afirmar((await nombres()).join() === 'Doc 1,Doc 2,Doc 3,Doc 4', 'en el orden en que se abrieron', await nombres());
+    const activo = await titulo(page);
+    // la primera, arrastrada hasta pasar la tercera
+    const p1 = await page.locator('#tablerosLista .tablero:nth-child(1)').boundingBox();
+    const p3 = await page.locator('#tablerosLista .tablero:nth-child(3)').boundingBox();
+    await page.mouse.move(p1.x + p1.width / 2, p1.y + p1.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(p3.x + p3.width * 0.8, p1.y + p1.height / 2, { steps: 12 });
+    afirmar(await page.$$eval('.tablero.moviendo', (x) => x.length) === 1, 'mientras se arrastra, va encima');
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+    afirmar((await nombres()).join() === 'Doc 2,Doc 3,Doc 1,Doc 4', 'quedó donde se soltó', await nombres());
+    afirmar((await titulo(page)) === activo, 'arrastrar no cambia de tablero', await titulo(page));
+    afirmar(/^Tablero 3 · Doc 1/.test(await page.getAttribute('#tablerosLista .tablero:nth-child(3)', 'title')),
+      'su número es el de su sitio nuevo', await page.getAttribute('#tablerosLista .tablero:nth-child(3)', 'title'));
+    // los atajos siguen el orden nuevo
+    await page.keyboard.press('Alt+3');
+    afirmar((await titulo(page)) === 'Doc 1', 'Alt+3 va a la que ahora es tercera', await titulo(page));
+    // Esc a medio arrastre la deja donde estaba
+    const p4 = await page.locator('#tablerosLista .tablero:nth-child(4)').boundingBox();
+    const q1 = await page.locator('#tablerosLista .tablero:nth-child(1)').boundingBox();
+    await page.mouse.move(p4.x + p4.width / 2, p4.y + p4.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(q1.x + 10, p4.y + p4.height / 2, { steps: 12 });
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+    afirmar((await nombres()).join() === 'Doc 2,Doc 3,Doc 1,Doc 4', 'Esc no cambia nada', await nombres());
+    afirmar((await titulo(page)) === 'Doc 1', 'ni de tablero', await titulo(page));
+    // con el teclado: Ctrl+Mayús+← sobre la pestaña
+    await page.focus('#tablerosLista .tablero:nth-child(3)');
+    await page.keyboard.press('Control+Shift+ArrowLeft');
+    await page.keyboard.press('Control+Shift+ArrowLeft');
+    afirmar((await nombres()).join() === 'Doc 1,Doc 2,Doc 3,Doc 4', 'Ctrl+Mayús+← la lleva a la izquierda', await nombres());
+    afirmar(await page.evaluate(() => document.activeElement.dataset.id) === await page.getAttribute('#tablerosLista .tablero:nth-child(1)', 'data-id'),
+      'y la pestaña sigue con el foco');
+    await page.keyboard.press('Control+Shift+ArrowRight');
+    afirmar((await nombres()).join() === 'Doc 2,Doc 1,Doc 3,Doc 4', 'Ctrl+Mayús+→ a la derecha', await nombres());
+  },
+
+  async 'tableros: al recuperar el trabajo, las pestañas vuelven en el orden que se dejó'({ page }) {
+    for (let i = 1; i <= 3; i++) {
+      if (i > 1) await page.click('#btnTableroNuevo');
+      await abrir(page, ['Doc ' + i, 1]);
+    }
+    await page.focus('#tablerosLista .tablero:nth-child(3)');
+    await page.keyboard.press('Control+Shift+ArrowLeft');
+    await page.keyboard.press('Control+Shift+ArrowLeft');
+    const nombres = (p) => p.$$eval('#tablerosLista .tablero .tablero-nombre', (x) => x.map((n) => n.textContent));
+    afirmar((await nombres(page)).join() === 'Doc 3,Doc 1,Doc 2', 'reordenadas', await nombres(page));
+    await page.waitForTimeout(3200);   // el autoguardado
+    await page.reload();
+    await page.waitForFunction(() => window.Grapa && window.Grapa.pintar);
+    await page.waitForSelector('#restaurar:not([hidden])', { timeout: 5000 });
+    await page.click('#btnRestaurar');
+    await page.waitForFunction(() => document.querySelectorAll('#tablerosLista .tablero').length === 3);
+    await page.waitForTimeout(800);
+    afirmar((await nombres(page)).join() === 'Doc 3,Doc 1,Doc 2', 'vuelven en ese orden', await nombres(page));
   },
 
   async 'cerrar un tablero sin guardar ofrece guardar'({ page }) {

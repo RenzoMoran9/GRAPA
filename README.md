@@ -139,10 +139,17 @@ avanzar con todos en paralelo.
   el nombre de un documento del panel *Documentos*) sale una ficha con el
   nombre entero, ya seleccionado, y el de cada uno de sus documentos, cada
   uno con su botón **Copiar**.
+- **Las pestañas, en el orden que quieras:** arrastra una pestaña y suéltala
+  donde la quieras; las demás se apartan y, cerca de los bordes, la tira se
+  corre sola hacia las que no se ven. `Esc` a medio arrastre la deja donde
+  estaba. Sin ratón: con la pestaña elegida (Tab), **Ctrl+Mayús+← / →** la
+  corre un lugar. Los atajos **Alt+número** siguen el orden nuevo, y al
+  *Continuar donde lo dejé* los tableros vuelven en ese mismo orden.
 - **Con muchas pestañas** se estrechan y la tira se desplaza. Aparecen
   **flechas ‹ ›** a los lados (dicen cuántas hay escondidas de cada lado y se
-  apagan al llegar al extremo), la tira **se arrastra** con el ratón y también
-  se mueve con la rueda. La pestaña que ves siempre queda a la vista.
+  apagan al llegar al extremo) y la tira también se mueve con la rueda del
+  ratón o arrastrando el hueco que queda junto a las pestañas. La pestaña que
+  ves siempre queda a la vista.
 - **Todos de un vistazo:** la **flecha** junto a las pestañas despliega una
   tarjeta por tablero, con la portada, cuántas hojas y documentos trae y si
   está **guardado, foliado y firmado**. Un clic en la tarjeta va a ese

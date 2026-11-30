@@ -3294,6 +3294,7 @@
 
   /* ---------------- las pestañas ---------------- */
   let relojPestanas = null;
+  let pestanaEnMovimiento = null;   // la que se está arrastrando para cambiarla de sitio
   /** Tras cada pintada, y sin apurar: no hace falta rehacer las pestañas por cada gesto. */
   function programarPestanas() {
     clearTimeout(relojPestanas);
@@ -3303,6 +3304,9 @@
   function pintarTableros() {
     const lista = $('#tablerosLista');
     if (!lista) return;
+    // con una pestaña a medio arrastrar no se rehace la tira: se perdería el
+    // arrastre. Se pinta al soltarla.
+    if (pestanaEnMovimiento) return;
     lista.innerHTML = '';
     let activa = null;
     tableros.forEach((t) => {
@@ -3323,6 +3327,7 @@
           : estado === 'nuevo' ? 'nunca guardado' : 'con cambios sin guardar')
         + (d.paginas.length ? ` · ${d.paginas.length} ${d.paginas.length === 1 ? 'hoja' : 'hojas'}` : '')
         + (n <= 10 ? ` · Alt+${n % 10}` : '')
+        + (tableros.length > 1 ? ' · Arrástrala para cambiarla de sitio' : '')
         + ' · Clic derecho: ver el nombre completo y copiarlo';
 
       const punto = document.createElement('span');
@@ -3381,6 +3386,40 @@
     pintarSinGuardar();
     vigilarMemoria();
     pintarCabeceraYEstado();
+  }
+
+  /* ---------------- cambiar las pestañas de sitio ----------------
+     Cada quien ordena sus expedientes como le acomoda: arrastrando la
+     pestaña, o con Ctrl+Mayús+← / → sobre ella. El orden es el de los
+     atajos Alt+número y el de «tablero N», y se recuerda al recuperar el
+     trabajo que quedó abierto. */
+  /** Pone las pestañas en ese orden (los ids de todas). ¿Cambió algo? */
+  function reordenarTableros(ids) {
+    const nuevos = ids.map((id) => tableros.find((t) => t.id === id)).filter(Boolean);
+    if (nuevos.length !== tableros.length || new Set(nuevos).size !== tableros.length) return false;
+    if (nuevos.every((t, i) => t === tableros[i])) return false;
+    tableros.splice(0, tableros.length, ...nuevos);
+    pintarTableros();
+    anotarPosiciones();
+    return true;
+  }
+
+  /** Corre una pestaña un lugar a la izquierda (-1) o a la derecha (1). */
+  function moverTablero(id, lado) {
+    const ids = tableros.map((t) => t.id);
+    const i = ids.indexOf(id);
+    const j = i + lado;
+    if (i < 0 || j < 0 || j >= ids.length) return false;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    return reordenarTableros(ids);
+  }
+
+  /** Los autoguardados anotan en qué pestaña iban, para volver en ese orden. */
+  function anotarPosiciones() {
+    const mapa = {};
+    tableros.forEach((t) => { if (t.autoEscrito) mapa[claveAuto(t)] = numeroDe(t); });
+    if (!Object.keys(mapa).length || !G.bd.posicionesAutoguardados) return;
+    G.bd.posicionesAutoguardados(mapa).catch(() => { /* sin base: el orden no se recuerda */ });
   }
 
   /* ---------------- memoria ----------------
@@ -4045,6 +4084,16 @@
     barra.addEventListener('keydown', (ev) => {
       const pest = ev.target.closest('.tablero');
       if (pest && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); activarTablero(pest.dataset.id); }
+      // Ctrl+Mayús+← / → sobre una pestaña la cambia de sitio, sin ratón
+      if (pest && (ev.ctrlKey || ev.metaKey) && ev.shiftKey && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const id = pest.dataset.id;
+        if (moverTablero(id, ev.key === 'ArrowLeft' ? -1 : 1)) {
+          const otra = $(`#tablerosLista .tablero[data-id="${id}"]`);
+          if (otra) otra.focus();
+        }
+      }
     });
     // una pestaña con el botón central se cierra, como en el navegador
     barra.addEventListener('auxclick', (ev) => {
@@ -4069,16 +4118,85 @@
       ev.preventDefault();
       lista.scrollLeft += ev.deltaY || ev.deltaX;
     }, { passive: false }));
-    // …y la tira se puede arrastrar con el ratón, como una lista en el móvil.
-    // Arrastrar no cambia de pestaña: solo un clic sin mover lo hace.
+    // Arrastrar una PESTAÑA la cambia de sitio, como en el navegador: las
+    // demás se apartan y, cerca de los bordes, la tira se corre sola hacia
+    // las que no se ven. Arrastrar el hueco de la tira la desplaza. Esc
+    // deja todo como estaba. Solo un clic sin mover cambia de pestaña.
     let arrastre = null;
     let tragarClic = false;
     lista.addEventListener('pointerdown', (ev) => {
       tragarClic = false;
       if (ev.button !== 0 || ev.pointerType === 'touch' || ev.target.closest('.tablero-cerrar')) return;
+      const pest = ev.target.closest('.tablero');
+      if (pest) {
+        if (tableros.length < 2) return;
+        arrastre = { tipo: 'pestana', el: pest, x: ev.clientX, cx: ev.clientX, rect0: pest.getBoundingClientRect(),
+          desv: 0, raf: null, movio: false, id: ev.pointerId };
+        return;
+      }
       if (lista.scrollWidth - lista.clientWidth <= 2) return;
-      arrastre = { x: ev.clientX, desde: lista.scrollLeft, movio: false, id: ev.pointerId };
+      arrastre = { tipo: 'tira', x: ev.clientX, desde: lista.scrollLeft, movio: false, id: ev.pointerId };
     });
+
+    /** La vecina que se aparta se desliza a su sitio nuevo en vez de saltar. */
+    const deslizar = (el, antes) => {
+      const ahora = el.getBoundingClientRect().left;
+      if (Math.abs(antes - ahora) < 1) return;
+      el.style.transition = 'none';
+      el.style.transform = `translateX(${antes - ahora}px)`;
+      void el.offsetWidth;
+      el.style.transition = 'transform .15s ease-out';
+      el.style.transform = '';
+      setTimeout(() => { el.style.transition = ''; }, 170);
+    };
+
+    /** Deja la pestaña bajo el puntero y la cambia de sitio al pasar la mitad de una vecina. */
+    const colocarPestana = () => {
+      const a = arrastre;
+      const el = a.el;
+      const caja = lista.getBoundingClientRect();
+      const ancho = a.rect0.width;
+      let izq = a.rect0.left + (a.cx - a.x);
+      // casi entera dentro de la tira, pero con su centro alcanzando la mitad de las de los extremos
+      izq = Math.max(caja.left - ancho / 4, Math.min(caja.right - ancho * 3 / 4, izq));
+      // de la pantalla a la tira (offsetLeft no cuenta los desplazamientos de las animaciones)
+      const aTira = () => el.offsetLeft - (el.getBoundingClientRect().left - a.desv);
+      const centro = izq + ancho / 2 + aTira();
+      const mitad = (v) => v.offsetLeft + v.offsetWidth / 2;
+      let v;
+      while ((v = el.previousElementSibling) && centro < mitad(v)) {
+        const antes = v.getBoundingClientRect().left;
+        lista.insertBefore(el, v);
+        deslizar(v, antes);
+      }
+      while ((v = el.nextElementSibling) && centro > mitad(v)) {
+        const antes = v.getBoundingClientRect().left;
+        lista.insertBefore(v, el);
+        deslizar(v, antes);
+      }
+      const natural = el.getBoundingClientRect().left - a.desv;
+      a.desv = izq - natural;
+      el.style.transform = `translateX(${a.desv}px)`;
+    };
+
+    /** Cerca de un borde, la tira se corre sola mientras se arrastra una pestaña. */
+    const correrSola = () => {
+      const a = arrastre;
+      if (!a || a.tipo !== 'pestana' || !a.movio) return;
+      const caja = lista.getBoundingClientRect();
+      const zona = 40;
+      let v = 0;
+      if (a.cx < caja.left + zona) v = -(caja.left + zona - a.cx) / 3;
+      else if (a.cx > caja.right - zona) v = (a.cx - caja.right + zona) / 3;
+      v = Math.max(-16, Math.min(16, v));
+      const antes = lista.scrollLeft;
+      if (v) lista.scrollLeft += v;
+      if (lista.scrollLeft !== antes) {
+        colocarPestana();
+        a.raf = requestAnimationFrame(correrSola);
+      } else a.raf = null;
+    };
+
     lista.addEventListener('pointermove', (ev) => {
       if (!arrastre || ev.pointerId !== arrastre.id) return;
       const dx = ev.clientX - arrastre.x;
@@ -4087,15 +4205,48 @@
         arrastre.movio = true;
         try { lista.setPointerCapture(ev.pointerId); } catch (e) { /* ya soltó */ }
         lista.classList.add('arrastrando');
+        // mientras se arrastra no se selecciona el texto de la cabecera
+        document.body.classList.add('arrastrando-pestanas');
+        try { window.getSelection().removeAllRanges(); } catch (e) { /* nada seleccionado */ }
+        if (arrastre.tipo === 'pestana') {
+          pestanaEnMovimiento = arrastre.el;
+          arrastre.el.classList.add('moviendo');
+          cerrarFichaNombre();
+        }
       }
-      lista.scrollLeft = arrastre.desde - dx;
+      if (arrastre.tipo === 'tira') { lista.scrollLeft = arrastre.desde - dx; return; }
+      arrastre.cx = ev.clientX;
+      colocarPestana();
+      if (!arrastre.raf) correrSola();
     });
-    const soltarArrastre = () => {
-      if (arrastre && arrastre.movio) { tragarClic = true; lista.classList.remove('arrastrando'); }
+
+    /** Suelta lo que se arrastraba. Con una pestaña: queda donde se dejó, o donde estaba si se canceló. */
+    const soltarArrastre = (ev, cancelar) => {
+      const a = arrastre;
       arrastre = null;
+      if (!a || !a.movio) return;
+      tragarClic = true;   // el clic que cierra el arrastre (o el de soltar tras Esc) no cambia de pestaña
+      lista.classList.remove('arrastrando');
+      document.body.classList.remove('arrastrando-pestanas');
+      try { window.getSelection().removeAllRanges(); } catch (e) { /* nada seleccionado */ }
+      if (a.tipo !== 'pestana') return;
+      if (a.raf) cancelAnimationFrame(a.raf);
+      a.el.classList.remove('moviendo');
+      a.el.style.transform = '';
+      pestanaEnMovimiento = null;
+      try { lista.releasePointerCapture(a.id); } catch (e) { /* ya la soltó */ }
+      const ids = Array.from(lista.querySelectorAll('.tablero'), (p) => p.dataset.id);
+      if (cancelar || !reordenarTableros(ids)) pintarTableros();
     };
-    lista.addEventListener('pointerup', soltarArrastre);
-    lista.addEventListener('pointercancel', soltarArrastre);
+    lista.addEventListener('pointerup', (ev) => soltarArrastre(ev, false));
+    lista.addEventListener('pointercancel', (ev) => soltarArrastre(ev, true));
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && arrastre && arrastre.movio && arrastre.tipo === 'pestana') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        soltarArrastre(ev, true);
+      }
+    }, true);
     // el clic que cierra un arrastre no abre la pestaña donde se soltó
     lista.addEventListener('click', (ev) => {
       if (!tragarClic) return;
@@ -4314,6 +4465,7 @@
       // volver a entrar ofrecía recuperar lo que se había quitado a propósito.
       if (!datosDe(t).paginas.length) { await borrarAutoguardado(t); return; }
       const { registro, fuentes } = serializar(claveAuto(t), 'Trabajo en curso', t);
+      registro.posicion = numeroDe(t);   // en qué pestaña iba, por si se reordenaron
       await G.ventana.lista;
       registro.id = claveAuto(t);
       await G.bd.guardarExpediente(registro, fuentes);
@@ -4408,8 +4560,9 @@
 
   /** Vuelve a poner cada tablero en su pestaña, en el orden en que estaban. */
   async function restaurarAutoguardados(regs) {
-    const orden = regs.slice().sort((a, b) => ((datosDeAuto(a.id).slot || 99) - (datosDeAuto(b.id).slot || 99))
-      || ((b.fecha || 0) - (a.fecha || 0)));
+    // en el orden de sus pestañas (las de antes, sin posición, por su número)
+    const lugar = (r) => r.posicion || datosDeAuto(r.id).slot || 99;
+    const orden = regs.slice().sort((a, b) => (lugar(a) - lugar(b)) || ((b.fecha || 0) - (a.fecha || 0)));
     const reciente = regs.reduce((m, r) => ((r.fecha || 0) > (m.fecha || 0) ? r : m), regs[0]);
     let dondeSeguia = null;
     for (const r of orden) {
