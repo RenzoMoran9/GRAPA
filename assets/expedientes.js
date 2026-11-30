@@ -208,6 +208,19 @@
       return leidas.filter(Boolean);
     },
 
+    /**
+     * Anota en qué pestaña va cada autoguardado ({id: posición}), sin tocar
+     * nada más: al cambiar las pestañas de sitio, para volver en ese orden.
+     */
+    async posicionesAutoguardados(mapa) {
+      await conTienda(['expedientes'], 'readwrite', async (exp) => {
+        const regs = await Promise.all(Object.keys(mapa).map((id) => pedir(exp.get(id))));
+        regs.forEach((r) => {
+          if (r && r.posicion !== mapa[r.id]) { r.posicion = mapa[r.id]; exp.put(r); }
+        });
+      });
+    },
+
     /** Le cambia el nombre sin tocar nada más de lo guardado. */
     async renombrarExpediente(id, nombre) {
       const reg = await conTienda(['expedientes'], 'readonly', (exp) => pedir(exp.get(id)));

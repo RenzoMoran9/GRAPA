@@ -1099,6 +1099,13 @@ body.capturando .lector-hojas .hoja *{ pointer-events:none; }
 .tableros-flecha[hidden]{display:none}
 .tableros-flecha .ico{width:16px;height:16px}
 .tableros-lista.arrastrando,.tableros-lista.arrastrando .tablero{cursor:grabbing}
+body.arrastrando-pestanas{-webkit-user-select:none;user-select:none}
+/* la pestaña que se arrastra para cambiarla de sitio va encima de las demás */
+.tablero.moviendo{
+  z-index:2;transition:none;cursor:grabbing;
+  background:var(--fondo);color:var(--texto);border-color:var(--borde);
+  box-shadow:0 6px 16px -6px rgba(0,0,0,.35);
+}
 .tableros-lista.mas-izq{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px);mask-image:linear-gradient(90deg,transparent,#000 28px)}
 .tableros-lista.mas-der{-webkit-mask-image:linear-gradient(270deg,transparent,#000 28px);mask-image:linear-gradient(270deg,transparent,#000 28px)}
 .tableros-lista.mas-izq.mas-der{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
