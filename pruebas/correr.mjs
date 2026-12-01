@@ -566,6 +566,82 @@ const PRUEBAS = {
     afirmar(/4 hojas no se dejaron aligerar a tiempo y van como estaban/.test(avisos), 'dice cuáles no se aligeraron', avisos);
   },
 
+  async 'exportar en Mínimo: el texto sigue siendo texto, el escaneo sale con el papel blanco y la foto no se toca'({ page }) {
+    await abrir(page, ['Carta', 2]);
+    // un escaneo de papel amarillento con sombra, y una foto de verdad
+    const b64 = await page.evaluate(async () => {
+      const { PDFDocument } = window.PDFLib;
+      const doc = await PDFDocument.create();
+      const hoja = async (pintar) => {
+        const c = document.createElement('canvas');
+        c.width = 1240; c.height = 1754;
+        pintar(c.getContext('2d'), c);
+        const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.8));
+        const img = await doc.embedJpg(new Uint8Array(await b.arrayBuffer()));
+        doc.addPage([595.28, 841.89]).drawImage(img, { x: 0, y: 0, width: 595.28, height: 841.89 });
+      };
+      await hoja((g, c) => {
+        g.fillStyle = '#e6dcc2'; g.fillRect(0, 0, c.width, c.height);
+        const s = g.createLinearGradient(0, 0, 200, 0);
+        s.addColorStop(0, 'rgba(0,0,0,0.3)'); s.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = s; g.fillRect(0, 0, 200, c.height);
+        g.fillStyle = '#222'; g.font = '30px Arial';
+        for (let k = 0; k < 20; k++) g.fillText('Declaración jurada del postor, renglón ' + (k + 1), 150, 300 + k * 60);
+      });
+      await hoja((g, c) => {
+        const f = g.createLinearGradient(0, 0, c.width, c.height);
+        f.addColorStop(0, '#2a5d8f'); f.addColorStop(0.5, '#8fb35a'); f.addColorStop(1, '#6b3d2a');
+        g.fillStyle = f; g.fillRect(0, 0, c.width, c.height);
+      });
+      const bytes = await doc.save();
+      let t = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) t += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return btoa(t);
+    });
+    await page.setInputFiles('#entradaArchivos', [{ name: 'Escaneo.pdf', mimeType: 'application/pdf', buffer: Buffer.from(b64, 'base64') }]);
+    await esperarCarga(page);
+    afirmar((await orden(page)).length === 4, 'se abren las 4 hojas', await orden(page));
+    await page.evaluate(() => {
+      localStorage.setItem('grapa.avisar-exportar', '0');
+      const s = document.querySelector('#pesoSalida');
+      s.value = 'minimo';
+      s.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('#btnGuardar')]);
+    const sale = (await import('node:fs')).readFileSync(await descarga.path()).toString('base64');
+    const r = await page.evaluate(async (b64) => {
+      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const doc = await window.Grapa.pdfjsLib.getDocument({ data: bin }).promise;
+      const hojas = [];
+      for (let i = 1; i <= doc.numPages; i++) {
+        const pag = await doc.getPage(i);
+        const vp = pag.getViewport({ scale: 0.5 });
+        const c = document.createElement('canvas');
+        c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+        const x = c.getContext('2d');
+        x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        await pag.render({ canvasContext: x, viewport: vp }).promise;
+        const px = (fx, fy) => Array.from(x.getImageData(Math.floor(c.width * fx), Math.floor(c.height * fy), 1, 1).data.slice(0, 3));
+        const d = x.getImageData(0, 0, c.width, c.height).data;
+        let tinta = 0;
+        for (let k = 0; k < d.length; k += 4) if (d[k] < 110) tinta++;
+        const texto = (await pag.getTextContent()).items.map((t) => t.str).join(' ');
+        hojas.push({ texto: texto.slice(0, 20), papel: px(0.9, 0.05), sombra: px(0.02, 0.5), centro: px(0.5, 0.5), tinta });
+      }
+      return hojas;
+    }, sale);
+    afirmar(r.length === 4, 'salen las 4 hojas', r);
+    // el orden es el del tablero: se busca cada hoja por lo que es
+    const nombres = await orden(page);
+    const de = (n) => r[nombres.indexOf(n)] || afirmar(false, 'falta la hoja ' + n, nombres);
+    afirmar(/Carta/.test(de('Carta#1').texto) && /Carta/.test(de('Carta#2').texto), 'las hojas de texto conservan su texto', r);
+    const blanco = (p) => p.every((v) => v >= 245);
+    const escaneo = de('Escaneo#1'), foto = de('Escaneo#2');
+    afirmar(blanco(escaneo.papel) && blanco(escaneo.sombra), 'el papel del escaneo sale blanco, sin la sombra', escaneo);
+    afirmar(escaneo.tinta > 500, 'y sus letras siguen ahí', escaneo);
+    afirmar(!blanco(foto.centro) && foto.centro[2] < 200, 'la foto no se blanquea', foto);
+  },
+
   async 'exportar: si algo en la página se hace pasar por el visor y no contesta, el PDF se descarga igual'({ page }) {
     await abrir(page, ['Base', 2]);
     await page.evaluate(() => {

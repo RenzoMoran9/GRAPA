@@ -2203,8 +2203,9 @@
     ligero: 'Las hojas escaneadas se vuelven a dibujar a 150 ppp. En las que tienen texto de verdad '
       + '(correos, fichas, escaneos con texto buscable) el texto no se toca: se achican sus fotos y logos '
       + 'a 150 ppp. Lo repetido entre archivos se guarda una sola vez. No se pierde ninguna hoja, ni las firmas ni los folios.',
-    minimo: 'Todo a 100 ppp y con más compresión. Las hojas de texto sin fotos se vuelven foto y su texto deja de '
-      + 'poder seleccionarse; las que tienen fotos o son escaneos con texto buscable lo conservan. Conserva el color.',
+    minimo: 'El más chico en color. Las hojas escaneadas se limpian como en el modo «documento» de un escáner '
+      + '(el papel queda blanco, sin sombras ni manchas, y la letra más firme) y se guardan a 120 ppp. '
+      + 'Las hojas con texto de verdad no se tocan: conservan su texto nítido y solo se achican sus fotos.',
     bn: 'Las hojas escaneadas pasan a blanco y negro, a 200 ppp: pesan la mitad que en «Mínimo» '
       + 'y se leen mejor. En las hojas con texto de verdad el texto no se toca: sus imágenes de papel escrito '
       + 'pasan a blanco y negro y sus fotos se achican a 150 ppp. Se pierde el color, y una hoja que sea una '

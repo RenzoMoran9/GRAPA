@@ -415,7 +415,7 @@ En **Opciones · Peso del archivo**, cuatro maneras:
 |---|---|---|
 | **Original** | No toca nada | 1216 KB |
 | **Ligero** | Redibuja a 150 ppp las hojas escaneadas; en las de texto, achica las fotos | 131 KB |
-| **Mínimo** | Baja a 100 ppp **todo**, en color | 65 KB |
+| **Mínimo** | Limpia el papel de las escaneadas y las guarda a 120 ppp, en color | 65 KB |
 | **Blanco y negro** | Las escaneadas a un bit, a 200 ppp | **30 KB** |
 
 **Blanco y negro** es el más chico y, a la vez, el que menos pierde:
@@ -425,18 +425,30 @@ En **Opciones · Peso del archivo**, cuatro maneras:
   letras negras: guardarla a un bit —cada píxel es tinta o papel— y comprimirla
   sin pérdida es lo que hace cualquier escáner en modo «documento».
 - Las hojas que llevan **texto de verdad** conservan su texto: solo se
-  achican sus imágenes. «Mínimo» vuelve foto las que no tienen imágenes y
-  les quita el texto.
+  achican sus imágenes. Igual en «Mínimo».
 - Lo que se pierde es el **color**. Y si una hoja es una **fotografía** de
   verdad —no un papel escaneado— se guarda a color igual, porque a un bit se
   destrozaría.
+
+**Mínimo** deja las hojas escaneadas como las deja un escáner en modo
+«documento»: mide el papel **por zonas** y lo lleva a blanco —se van el
+amarillo, el grano, la sombra del lomo y lo que se transparenta de la otra
+cara— y oscurece un poco la tinta. La firma azul y el sello rojo conservan su
+color. El papel blanco casi no pesa, así que va a 120 ppp y se lee hasta la
+letra chica. Una hoja que es una **fotografía** no se limpia. Antes, Mínimo
+bajaba todo a 100 ppp y volvía foto también las hojas de texto: salían
+borrosas y, encima, pesaban más que su texto.
+
+Al armar el PDF, las hojas se comprimen **sin congelar la pantalla**, y una
+hoja enorme (un plano A0) se dibuja con un tope de tamaño para que el
+navegador no se quede sin memoria.
 
 **Hojas con texto de verdad** (correos impresos, fichas técnicas, cartas,
 escaneos con texto buscable): no se vuelven foto, para no perder el texto.
 Como hacen los compresores de PDF, se entra en **cada imagen** de la hoja
 —la foto de la ficha, el logo, el escaneo que va debajo del texto— y se
-guarda a la resolución a la que de verdad se ve (150 ppp en Ligero, 100 en
-Mínimo; en Blanco y negro, el papel escrito a un bit y las fotos a 150).
+guarda a la resolución a la que de verdad se ve (150 ppp en Ligero, 120 en
+Mínimo, con el papel limpio si es un escaneo; en Blanco y negro, el papel escrito a un bit y las fotos a 150).
 Una foto de 1600 puntos dibujada en 15 cm pasa a 886 y pesa la cuarta parte.
 Además, lo que viene **repetido** de varios archivos (las mismas letras, el
 mismo logo) se guarda una sola vez. Todo en la computadora: el documento no

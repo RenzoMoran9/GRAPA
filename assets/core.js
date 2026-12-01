@@ -676,7 +676,16 @@
   G.PESOS = {
     original: null,
     ligero: { ppp: 150, calidad: 0.72, tambienConTexto: false },
-    minimo: { ppp: 100, calidad: 0.6, tambienConTexto: true },
+    // Mínimo: el más chico que se sigue leyendo. Antes bajaba TODO a 100 ppp
+    // y volvía foto hasta las hojas de texto: salían borrosas, a veces sin
+    // poder leerse, y además pesaban MÁS que su texto (una hoja de texto
+    // ocupa 3 KB; su foto, 50). Ahora las hojas con texto se copian tal
+    // cual (solo se achican sus imágenes) y las escaneadas se limpian como
+    // hace un escáner en modo «documento»: el papel queda blanco y la tinta
+    // más firme. El papel blanco no pesa nada en JPEG, así que se puede ir a
+    // 120 ppp y apretar más la compresión sin que las letras se deshagan:
+    // pesa lo mismo que antes y la letra chica se lee.
+    minimo: { ppp: 120, calidad: 0.5, tambienConTexto: false, limpiar: true },
     // Blanco y negro: las hojas escaneadas a un bit. Las que llevan texto
     // de verdad NO se tocan —pesan poco y rasterizarlas sería perder el
     // texto—, así que este modo es a la vez el más chico y el que menos
@@ -850,7 +859,9 @@
     const fuente = G.estado.fuentes.get(pagina.fuenteId);
     const pag = await conTope(fuente.doc.getPage(pagina.indice + 1), G.topesExportar.texto);
     const base = pag.getViewport({ scale: 1, rotation: 0 });
-    const vp = pag.getViewport({ scale: ppp / 72, rotation: 0 });
+    const escala = escalaSegura(base, ppp);
+    ppp = escala * 72;
+    const vp = pag.getViewport({ scale: escala, rotation: 0 });
     const lienzo = document.createElement('canvas');
     lienzo.width = Math.max(1, Math.floor(vp.width));
     lienzo.height = Math.max(1, Math.floor(vp.height));
@@ -886,23 +897,151 @@
     );
   }
 
-  /** Vuelve a dibujar la hoja a la resolución pedida y la devuelve en JPEG. */
-  async function hojaEnJpeg(pagina, ppp, calidad) {
+  /**
+   * Lienzo a JPEG sin congelar la pantalla: toBlob comprime fuera del hilo
+   * de la página (toDataURL lo hacía dentro y, además, pasaba por un texto
+   * en base64 de varios MB por hoja).
+   */
+  G.lienzoAJpeg = function (lienzo, calidad) {
+    return new Promise((listo, mal) => {
+      try {
+        lienzo.toBlob((b) => {
+          if (!b) { mal(new Error('el navegador no pudo comprimir la imagen')); return; }
+          b.arrayBuffer().then((ab) => listo(new Uint8Array(ab)), mal);
+        }, 'image/jpeg', calidad);
+      } catch (e) { mal(e); }
+    });
+  };
+
+  /**
+   * Una hoja enorme (un plano A0, un panorámico) a la resolución pedida da un
+   * lienzo de cientos de MB: el navegador se quedaba sin memoria y el armado
+   * se trababa. Se limita lo que ocupa; una hoja normal no se toca.
+   */
+  const PIXELES_MAX = 20e6;
+  function escalaSegura(base, ppp) {
+    const k = ppp / 72;
+    const px = base.width * base.height * k * k;
+    return px > PIXELES_MAX ? k * Math.sqrt(PIXELES_MAX / px) : k;
+  }
+
+  /** Vuelve a dibujar la hoja a la resolución pedida y la devuelve en JPEG.
+   *  Con `limpiar`, si es papel escrito se le blanquea el papel. */
+  async function hojaEnJpeg(pagina, ppp, calidad, limpiar) {
     const fuente = G.estado.fuentes.get(pagina.fuenteId);
     const pag = await conTope(fuente.doc.getPage(pagina.indice + 1), G.topesExportar.texto);
     // sin girar: el giro lo pone después setRotation, igual que en la copia
     const base = pag.getViewport({ scale: 1, rotation: 0 });
-    const vp = pag.getViewport({ scale: ppp / 72, rotation: 0 });
+    const escala = escalaSegura(base, ppp);
+    ppp = escala * 72;
+    const vp = pag.getViewport({ scale: escala, rotation: 0 });
     const lienzo = document.createElement('canvas');
     lienzo.width = Math.max(1, Math.floor(vp.width));
     lienzo.height = Math.max(1, Math.floor(vp.height));
-    const ctx = lienzo.getContext('2d');
+    const ctx = lienzo.getContext('2d', limpiar ? { willReadFrequently: true } : undefined);
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, lienzo.width, lienzo.height);
     await dibujarConTope(pag, { canvasContext: ctx, viewport: vp }, lienzo);
-    const url = lienzo.toDataURL('image/jpeg', calidad);
-    lienzo.width = lienzo.height = 0;   // suelta la memoria del lienzo
-    return { bytes: G.dataUrlABytes(url), ancho: base.width, alto: base.height, x: pag.view[0], y: pag.view[1] };
+    if (limpiar) limpiarLienzo(ctx, lienzo.width, lienzo.height, ppp);
+    let bytes;
+    try { bytes = await G.lienzoAJpeg(lienzo, calidad); }
+    finally { lienzo.width = lienzo.height = 0; }   // suelta la memoria del lienzo
+    return { bytes, ancho: base.width, alto: base.height, x: pag.view[0], y: pag.view[1] };
+  }
+
+  /* ---------- papel limpio: lo que hace un escáner en modo «documento» ----
+
+     Una hoja escaneada pesa, sobre todo, por su PAPEL: el gris, el
+     amarillento, las sombras y el grano. Es información que no sirve y que
+     el JPEG guarda con cuidado, y además le quita contraste a la letra, que
+     a poca resolución se emborrona. Aquí el papel de cada zona se mide y se
+     lleva a blanco (dividiendo cada píxel por el papel que tiene alrededor,
+     así una sombra en el borde también desaparece), y lo que ya era casi
+     papel se vuelve blanco del todo. La tinta conserva su color —la firma
+     azul sigue azul, el sello rojo sigue rojo— y queda más oscura.
+
+     Una hoja que es una FOTO no es papel: se deja como está. */
+  function limpiarLienzo(ctx, W, H, ppp) {
+    const datos = ctx.getImageData(0, 0, W, H);
+    if (limpiarPapel(datos.data, W, H, ppp)) ctx.putImageData(datos, 0, 0);
+  }
+
+  let curva = null;
+  function curvaTinta() {
+    if (!curva) {
+      curva = new Uint8Array(256);
+      for (let v = 0; v < 256; v++) curva[v] = Math.round(255 * Math.pow(v / 255, 1.5));
+    }
+    return curva;
+  }
+
+  /** Blanquea el papel de `img` (RGBA, en su sitio). false si es una foto. */
+  function limpiarPapel(img, W, H, ppp) {
+    const N = W * H;
+    const gris = new Uint8Array(N);
+    let medios = 0;
+    for (let i = 0, j = 0; i < N; i++, j += 4) {
+      const v = (img[j] * 77 + img[j + 1] * 150 + img[j + 2] * 29) >> 8;
+      gris[i] = v;
+      if (v > 60 && v < 200) medios++;
+    }
+    // el mismo criterio que el blanco y negro: papel escrito es casi todo claro
+    if (medios > N * BN.medioTono) return false;
+
+    // el papel de cada zona: el tono claro que más abunda en ella
+    const B = Math.max(16, Math.round(ppp / 5));
+    const bx = Math.ceil(W / B), by = Math.ceil(H / B);
+    const fondo = new Float32Array(bx * by);
+    const hist = new Uint32Array(256);
+    for (let cy = 0; cy < by; cy++) {
+      for (let cx = 0; cx < bx; cx++) {
+        hist.fill(0);
+        let n = 0;
+        const yf = Math.min(H, (cy + 1) * B), xf = Math.min(W, (cx + 1) * B);
+        for (let y = cy * B; y < yf; y += 2) {
+          for (let x = cx * B; x < xf; x += 2) { hist[gris[y * W + x]]++; n++; }
+        }
+        // el 85 % más oscuro queda debajo: lo de arriba es papel aunque haya letra
+        let falta = n * 0.85, v = 0;
+        while (v < 255 && (falta -= hist[v]) > 0) v++;
+        fondo[cy * bx + cx] = v;
+      }
+    }
+    const orden = Array.from(fondo).sort((a, b) => a - b);
+    const papel = orden[Math.floor(orden.length * 0.75)] || 255;
+    // papel muy oscuro: no es una hoja escaneada normal (un negativo, una foto oscura)
+    if (papel < 110) return false;
+    // una zona mucho más oscura que el papel no es papel: una foto pegada, un
+    // recuadro de color. Para no «blanquearla», se toma el papel de la hoja.
+    for (let k = 0; k < fondo.length; k++) if (fondo[k] < papel * 0.7) fondo[k] = papel;
+
+    // lo que ya es casi papel (el grano, la sombra leve) pasa a blanco del
+    // todo, y la tinta se oscurece un poco: a poca resolución la letra fina
+    // se aclara al achicarse, y así vuelve a leerse
+    const CORTE = 0.86;
+    const tinta = curvaTinta();
+    const fila = new Float32Array(W);
+    for (let y = 0; y < H; y++) {
+      const fy = y / B - 0.5;
+      const y0 = Math.max(0, Math.min(by - 1, Math.floor(fy))), y1 = Math.min(by - 1, y0 + 1);
+      const ty = Math.max(0, Math.min(1, fy - y0));
+      for (let x = 0; x < W; x++) {
+        const fx = x / B - 0.5;
+        const x0 = Math.max(0, Math.min(bx - 1, Math.floor(fx))), x1 = Math.min(bx - 1, x0 + 1);
+        const tx = Math.max(0, Math.min(1, fx - x0));
+        const a = fondo[y0 * bx + x0] * (1 - tx) + fondo[y0 * bx + x1] * tx;
+        const b = fondo[y1 * bx + x0] * (1 - tx) + fondo[y1 * bx + x1] * tx;
+        // cuánto hay que multiplicar este píxel para que su papel quede en blanco
+        fila[x] = 255 / (Math.max(40, a * (1 - ty) + b * ty) * CORTE);
+      }
+      for (let x = 0, j = y * W * 4; x < W; x++, j += 4) {
+        const k = fila[x];
+        img[j] = tinta[Math.min(255, (img[j] * k) | 0)];
+        img[j + 1] = tinta[Math.min(255, (img[j + 1] * k) | 0)];
+        img[j + 2] = tinta[Math.min(255, (img[j + 2] * k) | 0)];
+      }
+    }
+    return true;
   }
 
   /* ---------- hojas escaneadas CON texto buscable ----------
@@ -1235,7 +1374,7 @@
       const nw = Math.max(1, Math.round(W * k)), nh = Math.max(1, Math.round(H * k));
       const chico = document.createElement('canvas');
       chico.width = nw; chico.height = nh;
-      const c2 = chico.getContext('2d', { willReadFrequently: !!comp.bn });
+      const c2 = chico.getContext('2d', { willReadFrequently: !!(comp.bn || comp.limpiar) });
       c2.fillStyle = '#fff'; c2.fillRect(0, 0, nw, nh);
       c2.imageSmoothingQuality = 'high';
       c2.drawImage(lienzo, 0, 0, nw, nh);
@@ -1258,7 +1397,9 @@
           c3.imageSmoothingQuality = 'high';
           c3.drawImage(chico, 0, 0, fuente.width, fuente.height);
         }
-        nuevo = { datos: G.dataUrlABytes(fuente.toDataURL('image/jpeg', comp.calidad || 0.7)), W: fuente.width, H: fuente.height,
+        // el escaneo que va debajo de un texto buscable también es papel: se limpia igual
+        if (comp.limpiar && fuente === chico) limpiarLienzo(c2, nw, nh, u.w > 0 ? nw / (u.w / 72) : ppp);
+        nuevo = { datos: await G.lienzoAJpeg(fuente, comp.calidad || 0.7), W: fuente.width, H: fuente.height,
           dic: { ColorSpace: 'DeviceRGB', BitsPerComponent: 8, Filter: 'DCTDecode' } };
         if (fuente !== chico) fuente.width = fuente.height = 0;
       }
@@ -2082,7 +2223,11 @@
       try {
         jpeg = aj.bn
           ? await hojaEnJpeg(paginas[i], 150, 0.7)
-          : await hojaEnJpeg(paginas[i], aj.ppp, aj.calidad);
+          : await hojaEnJpeg(paginas[i], aj.ppp, aj.calidad,
+            // el papel se limpia solo en los escaneos: una hoja protegida que
+            // va como imagen pero es de texto ya trae el papel blanco, y sus
+            // grises claros (una tabla sombreada) se perderían
+            !!aj.limpiar && (!forzadas.has(i) || !(await G.tieneTexto(paginas[i]))));
       } catch (e) {
         // El lector no la pudo dibujar (o no a tiempo): va tal cual, como
         // estaba en su archivo. Mejor una hoja sin aligerar que un PDF que
