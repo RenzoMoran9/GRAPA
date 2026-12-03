@@ -528,6 +528,99 @@ const PRUEBAS = {
     }
   },
 
+  async 'firmar: los bordes estiran solo a lo alto o a lo ancho, y el PDF sale igual'({ page }) {
+    await abrir(page, ['Base', 1]);
+    // una firma de 200×50, toda roja (el texto de la hoja es negro), sin pasar por el escaneo
+    await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 200; c.height = 50;
+      const x = c.getContext('2d');
+      x.fillStyle = '#e00000'; x.fillRect(0, 0, 200, 50);
+      window.Grapa.guardarFirma('Prueba', c.toDataURL('image/png'), 200, 50);
+    });
+    await page.hover('#rejilla .pag');
+    await page.click('#rejilla .pag .pag-acciones button[title="Colocar firma o sello"]');
+    await page.waitForSelector('#firmarSello:not([hidden])');
+    await page.waitForTimeout(200);
+    const caja = () => page.$eval('#firmarSello', (e) => {
+      const r = e.getBoundingClientRect();
+      return { x: r.x, y: r.y, w: r.width, h: r.height };
+    });
+    const tirar = async (lado, dx, dy) => {
+      const t = await page.$eval(`#firmarSello [data-tirador="${lado}"]`, (e) => {
+        const r = e.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      });
+      await page.mouse.move(t.x, t.y);
+      await page.mouse.down();
+      await page.mouse.move(t.x + dx / 2, t.y + dy / 2);
+      await page.mouse.move(t.x + dx, t.y + dy);
+      await page.mouse.up();
+    };
+    // a la izquierda, para que al ensancharla no se salga del papel
+    const hoja = await page.$eval('#firmarPagina', (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+    await page.mouse.click(hoja.x + hoja.w * 0.3, hoja.y + hoja.h * 0.75);
+    const a = await caja();
+    afirmar(Math.abs(a.w / a.h - 4) < 0.1, 'empieza con su forma (4 a 1)', a);
+
+    await tirar('n', 0, -60);
+    const b = await caja();
+    afirmar(Math.abs(b.w - a.w) < 1 && Math.abs(b.h - (a.h + 60)) < 2, 'el borde de arriba la estira hacia arriba, sin tocar el ancho', [a, b]);
+    afirmar(Math.abs(b.y + b.h - (a.y + a.h)) < 2, 'y la base se queda donde estaba', [a, b]);
+
+    await tirar('e', 50, 0);
+    const c = await caja();
+    afirmar(Math.abs(c.w - (b.w + 50)) < 2 && Math.abs(c.h - b.h) < 1, 'el borde derecho solo ensancha', [b, c]);
+
+    await tirar('w', 30, 0);
+    const d = await caja();
+    afirmar(Math.abs(d.w - (c.w - 30)) < 2 && Math.abs(d.x - (c.x + 30)) < 2 && Math.abs(d.h - c.h) < 1, 'el izquierdo angosta desde su lado', [c, d]);
+
+    await tirar('s', 0, 20);
+    const e = await caja();
+    afirmar(Math.abs(e.h - (d.h + 20)) < 2 && Math.abs(e.y - d.y) < 1 && Math.abs(e.w - d.w) < 1, 'el de abajo alarga hacia abajo', [d, e]);
+
+    await tirar('se', 40, 0);
+    const f = await caja();
+    afirmar(Math.abs(f.w / f.h - e.w / e.h) < 0.03 && f.w > e.w + 30, 'la esquina agranda con la misma forma', [e, f]);
+
+    // lo que se ve es lo que sale: proporción del sello guardado y del PDF
+    const forma = f.w / f.h;
+    await page.click('#btnFirmarAplicar');
+    const sello = await page.evaluate(() => window.Grapa.estado.paginas[0].sellos.find((s) => s.rol === 'firma'));
+    afirmar(sello && sello.estira > 1, 'el sello recuerda el estirado', sello);
+
+    await page.click('#btnFirmarForma');
+    const g = await caja();
+    afirmar(Math.abs(g.w / g.h - 4) < 0.1, '«Volver a su forma original» la deja 4 a 1', g);
+    await page.click('#btnFirmarListo');
+
+    const bytes = await page.evaluate(async () => {
+      const b = await window.Grapa.construirPdf(window.Grapa.estado.paginas);
+      let s = '';
+      for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+      return btoa(s);
+    });
+    const medida = await page.evaluate(async (b64) => {
+      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const doc = await window.Grapa.pdfjsLib.getDocument({ data: bin }).promise;
+      const pg = await doc.getPage(1);
+      const vp = pg.getViewport({ scale: 1 });
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+      await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      // la caja de lo rojo: solo puede ser la firma
+      let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+      for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) {
+        const k = (y * cv.width + x) * 4;
+        if (d[k] > 180 && d[k + 1] < 60 && d[k + 2] < 60) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      }
+      return { w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    }, bytes);
+    afirmar(Math.abs(medida.w / medida.h - forma) < 0.08, 'el PDF lleva la firma estirada tal cual se veía', { medida, forma });
+  },
+
   async 'exportar: se ve la capa de espera mientras se arma el PDF'({ page }) {
     await abrir(page, ['Largo', 30]);
     await page.evaluate(() => {

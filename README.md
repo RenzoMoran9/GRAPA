@@ -304,8 +304,11 @@ otro día.
    Pdflash **le quita el fondo**, dejándola transparente y recortada.
 3. Guárdala con un nombre. Queda en **ese navegador**: no se sube a ningún lado.
 4. Para usarla, el botón **✍** de cualquier página: la arrastras al sitio
-   exacto, la agrandas desde la esquina y la aplicas a esa página, a las
-   seleccionadas, a todas o solo a la última.
+   exacto, la agrandas o achicas desde las esquinas (sin deformarla; con
+   **Mayús**, libre), la estiras **solo a lo alto** desde el borde de arriba o
+   de abajo, o **solo a lo ancho** desde los costados, y la aplicas a esa
+   página, a las seleccionadas, a todas o solo a la última. **Volver a su forma
+   original** le quita el estirado.
 
 Pdflash **estima el tono del papel zona por zona**, así que funciona igual con una
 hoja blanca escaneada que con una foto del sello tomada con el celular, con

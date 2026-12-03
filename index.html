@@ -678,7 +678,14 @@
           <div class="firmar-puestas" id="firmarPuestas"></div>
           <div class="firmar-sello" id="firmarSello" hidden>
             <img id="firmarSelloImg" alt="firma">
-            <span class="tirador" data-tirador="se"></span>
+            <span class="tirador tirador-n" data-tirador="n" title="Estirar a lo alto"></span>
+            <span class="tirador tirador-s" data-tirador="s" title="Estirar a lo alto"></span>
+            <span class="tirador tirador-e" data-tirador="e" title="Estirar a lo ancho"></span>
+            <span class="tirador tirador-w" data-tirador="w" title="Estirar a lo ancho"></span>
+            <span class="tirador tirador-nw" data-tirador="nw" title="Agrandar o achicar (Mayús: libre)"></span>
+            <span class="tirador tirador-ne" data-tirador="ne" title="Agrandar o achicar (Mayús: libre)"></span>
+            <span class="tirador tirador-sw" data-tirador="sw" title="Agrandar o achicar (Mayús: libre)"></span>
+            <span class="tirador" data-tirador="se" title="Agrandar o achicar (Mayús: libre)"></span>
           </div>
         </div>
       </div>
@@ -693,6 +700,7 @@
           <label class="campo">Ancho (%) <input type="number" id="firmarAncho" min="4" max="100" value="28"></label>
           <label class="campo">Giro ° <input type="number" id="firmarGiro" min="-180" max="180" value="0"></label>
         </div>
+        <button class="btn btn-fantasma" id="btnFirmarForma" type="button" title="Quita el estirado a lo alto o a lo ancho">Volver a su forma original</button>
         <label class="campo">Opacidad <input type="range" id="firmarOpacidad" min="10" max="100" value="100"></label>
         <label class="campo">Posición rápida</label>
         <div class="rejilla-pos" id="firmarPos"></div>
