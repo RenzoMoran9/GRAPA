@@ -522,7 +522,8 @@
         img.style.left = s.fx * 100 + '%';
         img.style.top = s.fy * 100 + '%';
         img.style.width = s.fw * 100 + '%';
-        img.style.aspectRatio = firma.ancho + ' / ' + firma.alto;
+        img.style.aspectRatio = firma.ancho + ' / ' + firma.alto * estiraDe(s);
+        img.style.objectFit = 'fill';
         img.style.opacity = s.opacidad == null ? 1 : s.opacidad;
         if (s.giro) { img.style.transformOrigin = '0 100%'; img.style.transform = `rotate(${-s.giro}deg)`; }
         capa.appendChild(img);
@@ -1867,6 +1868,7 @@
       fx: previo ? previo.fx : 0.58,
       fy: previo ? Math.min(0.92, previo.fy + 0.04) : 0.72,
       fw: previo ? previo.fw : 0.28,
+      estira: previo ? estiraDe(previo) : 1,
       giro: previo ? previo.giro || 0 : 0,
       opacidad: previo && previo.opacidad != null ? previo.opacidad : 1,
     };
@@ -1916,7 +1918,7 @@
       el.style.left = sello.fx * 100 + '%';
       el.style.top = sello.fy * 100 + '%';
       el.style.width = sello.fw * 100 + '%';
-      el.style.aspectRatio = firma.ancho + ' / ' + firma.alto;
+      el.style.aspectRatio = firma.ancho + ' / ' + firma.alto * estiraDe(sello);
       el.style.opacity = sello.opacidad == null ? 1 : sello.opacidad;
       el.style.transformOrigin = '0 100%';
       if (sello.giro) el.style.transform = `rotate(${-sello.giro}deg)`;
@@ -1956,6 +1958,54 @@
     G.aviso('Firma recogida: muévela y vuelve a colocarla.', 'ok');
   }
 
+  /** Cuánto se estiró la firma a lo alto respecto de su forma original (1 = sin estirar). */
+  function estiraDe(s) {
+    return s && s.estira > 0 ? s.estira : 1;
+  }
+
+  /**
+   * Agranda o achica la firma desde el tirador que se arrastra. Las esquinas
+   * conservan la forma (con Mayús, libres); los bordes estiran solo a lo
+   * ancho (izquierda/derecha) o solo a lo alto (arriba/abajo). El lado
+   * opuesto al tirador se queda quieto.
+   */
+  function redimensionarSello(a, px, py, libre) {
+    const MIN = 8;
+    // punto del puntero en el marco de la firma: origen en su esquina
+    // inferior izquierda, x hacia la derecha, y hacia abajo
+    const dx = px - a.ax, dy = py - a.ay;
+    const c = Math.cos(a.giro), s = Math.sin(a.giro);
+    const u = dx * c - dy * s;
+    const v = dx * s + dy * c;
+    let izq = 0, der = a.bw, arr = -a.bh, aba = 0;
+    const lado = a.lado;
+    const esquina = lado.length === 2;
+    if (lado.includes('e')) der = Math.max(izq + MIN, u);
+    if (lado.includes('w')) izq = Math.min(der - MIN, u);
+    if (lado.includes('n')) arr = Math.min(aba - MIN, v);
+    if (lado.includes('s')) aba = Math.max(arr + MIN, v);
+    if (esquina && !libre) {
+      // la esquina manda por el eje que más se movió, y el otro la acompaña
+      const prop = a.bh / a.bw;
+      let w = der - izq, h = aba - arr;
+      if (w * prop >= h) h = w * prop; else w = h / prop;
+      if (lado.includes('e')) der = izq + w; else izq = der - w;
+      if (lado.includes('s')) aba = arr + h; else arr = aba - h;
+    }
+    const w = der - izq, h = aba - arr;
+    const fw = Math.max(0.03, Math.min(1.6, w / a.W));
+    const wReal = fw * a.W;
+    // si el ancho topó con su límite, la esquina fija sigue fija
+    if (lado.includes('w')) izq = der - wReal;
+    // nueva esquina inferior izquierda, de vuelta a la página
+    const ax = a.ax + izq * c + aba * s;
+    const ay = a.ay - izq * s + aba * c;
+    fir.sello.fw = fw;
+    fir.sello.estira = Math.max(0.05, Math.min(20, h / (wReal * a.natural)));
+    fir.sello.fx = ax / a.W;
+    fir.sello.fy = (ay - h) / a.H;
+  }
+
   function pintarSello() {
     const caja = $('#firmarSello');
     const img = $('#firmarSelloImg');
@@ -1966,7 +2016,7 @@
     caja.style.left = fir.sello.fx * 100 + '%';
     caja.style.top = fir.sello.fy * 100 + '%';
     caja.style.width = fir.sello.fw * 100 + '%';
-    caja.style.aspectRatio = firma.ancho + ' / ' + firma.alto;
+    caja.style.aspectRatio = firma.ancho + ' / ' + firma.alto * estiraDe(fir.sello);
     caja.style.opacity = fir.sello.opacidad;
     caja.style.transformOrigin = '0 100%';
     caja.style.transform = fir.sello.giro ? `rotate(${-fir.sello.giro}deg)` : '';
@@ -1983,9 +2033,24 @@
 
     caja.addEventListener('pointerdown', (ev) => {
       const p = frac(ev);
-      fir.arrastre = ev.target.classList.contains('tirador')
-        ? { modo: 'tam' }
-        : { modo: 'mover', dx: p.x - fir.sello.fx, dy: p.y - fir.sello.fy };
+      const tirador = ev.target.closest('.tirador');
+      if (tirador) {
+        // Todo se mide en píxeles de pantalla y en el marco de la propia firma
+        // (girada sobre su esquina inferior izquierda), así cada borde se
+        // estira hacia donde apunta aunque la firma esté inclinada.
+        const firma = G.firmaPorId(fir.sello.firmaId);
+        const W = p.r.width, H = p.r.height;
+        const bw = fir.sello.fw * W;
+        const bh = bw * (firma.alto / firma.ancho) * estiraDe(fir.sello);
+        fir.arrastre = {
+          modo: 'tam', lado: tirador.dataset.tirador, W, H, bw, bh,
+          natural: firma.alto / firma.ancho,
+          ax: fir.sello.fx * W, ay: fir.sello.fy * H + bh,
+          giro: ((fir.sello.giro || 0) * Math.PI) / 180,
+        };
+      } else {
+        fir.arrastre = { modo: 'mover', dx: p.x - fir.sello.fx, dy: p.y - fir.sello.fy };
+      }
       caja.setPointerCapture(ev.pointerId);
       ev.preventDefault();
       ev.stopPropagation();
@@ -1997,7 +2062,7 @@
         fir.sello.fx = Math.max(-0.2, Math.min(1.1, p.x - fir.arrastre.dx));
         fir.sello.fy = Math.max(-0.2, Math.min(1.1, p.y - fir.arrastre.dy));
       } else {
-        fir.sello.fw = Math.max(0.03, Math.min(1.6, p.x - fir.sello.fx));
+        redimensionarSello(fir.arrastre, ev.clientX - p.r.left, ev.clientY - p.r.top, ev.shiftKey);
         $('#firmarAncho').value = Math.round(fir.sello.fw * 100);
       }
       pintarSello();
@@ -2012,7 +2077,7 @@
       const p = frac(ev);
       const firma = G.firmaPorId(fir.sello.firmaId);
       if (!firma || !fir.vis) return;
-      const alto = (fir.sello.fw * fir.vis.w * (firma.alto / firma.ancho)) / fir.vis.h;
+      const alto = (fir.sello.fw * fir.vis.w * (firma.alto / firma.ancho) * estiraDe(fir.sello)) / fir.vis.h;
       fir.sello.fx = Math.max(0, Math.min(1 - fir.sello.fw, p.x - fir.sello.fw / 2));
       fir.sello.fy = Math.max(0, Math.min(1 - alto, p.y - alto / 2));
       pintarSello();
@@ -2024,12 +2089,17 @@
     });
     $('#firmarSelector').addEventListener('change', (ev) => {
       fir.sello.firmaId = ev.target.value;
+      fir.sello.estira = 1;   // otra imagen: empieza con su forma de verdad
       E.firmaActiva = ev.target.value;
       pintarSello();
       pintarFirmas();
     });
     $('#firmarAncho').addEventListener('input', (ev) => {
       fir.sello.fw = Math.max(0.03, Math.min(1.6, Number(ev.target.value) / 100));
+      pintarSello();
+    });
+    $('#btnFirmarForma').addEventListener('click', () => {
+      fir.sello.estira = 1;
       pintarSello();
     });
     $('#firmarGiro').addEventListener('input', (ev) => {
@@ -2045,7 +2115,7 @@
       const firma = G.firmaPorId(fir.sello.firmaId);
       if (!firma || !fir.vis) return;
       const m = 0.05;
-      const alto = (fir.sello.fw * fir.vis.w * (firma.alto / firma.ancho)) / fir.vis.h;
+      const alto = (fir.sello.fw * fir.vis.w * (firma.alto / firma.ancho) * estiraDe(fir.sello)) / fir.vis.h;
       const h = codigo[1], v = codigo[0];
       fir.sello.fx = h === 'i' ? m : h === 'd' ? 1 - m - fir.sello.fw : (1 - fir.sello.fw) / 2;
       fir.sello.fy = v === 'a' ? m : v === 'b' ? 1 - m - alto : (1 - alto) / 2;
@@ -5127,7 +5197,7 @@
       if (s.rol === 'firma') {
         const firma = G.firmaPorId(s.firmaId);
         if (!firma) { ctx.restore(); return; }
-        const an = s.fw * W, al = an * (firma.alto / firma.ancho);
+        const an = s.fw * W, al = an * (firma.alto / firma.ancho) * estiraDe(s);
         const x = s.fx * W, y = s.fy * H;
         const img = new window.Image();
         pendientes.push(new Promise((listo) => {

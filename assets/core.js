@@ -2240,7 +2240,7 @@
           const img = await pedirFirma(sello.firmaId);
           if (!img) continue;
           const sw = sello.fw * vis.w;
-          const sh = sw * (img.height / img.width);
+          const sh = sw * (img.height / img.width) * (sello.estira > 0 ? sello.estira : 1);
           const sx = sello.fx * vis.w;
           const sy = sello.fy * vis.h;
           const ancla = dibujaEn(sx, sy + sh);   // esquina inferior izquierda vista

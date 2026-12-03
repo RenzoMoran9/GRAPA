@@ -504,6 +504,16 @@ body.sin-panel .marca #btnPanel{background:var(--acento-tenue);color:var(--acent
   position:absolute;right:-7px;bottom:-7px;width:14px;height:14px;border-radius:50%;
   background:var(--acento);border:2px solid #fff;cursor:nwse-resize;box-shadow:0 1px 3px rgba(0,0,0,.3);
 }
+/* en la firma: esquinas para agrandar con su forma, bordes para estirar solo a lo alto o a lo ancho */
+.firmar-sello .tirador-nw{left:-7px;top:-7px;right:auto;bottom:auto;cursor:nwse-resize}
+.firmar-sello .tirador-ne{right:-7px;top:-7px;bottom:auto;cursor:nesw-resize}
+.firmar-sello .tirador-sw{left:-7px;right:auto;cursor:nesw-resize}
+.firmar-sello .tirador-n,.firmar-sello .tirador-s{left:calc(50% - 9px);right:auto;width:18px;height:10px;border-radius:5px;cursor:ns-resize}
+.firmar-sello .tirador-n{top:-6px;bottom:auto}
+.firmar-sello .tirador-s{bottom:-6px}
+.firmar-sello .tirador-e,.firmar-sello .tirador-w{top:calc(50% - 9px);bottom:auto;width:10px;height:18px;border-radius:5px;cursor:ew-resize}
+.firmar-sello .tirador-e{right:-6px}
+.firmar-sello .tirador-w{left:-6px;right:auto}
 .recorte-marco{position:absolute;border:2px solid var(--acento);background:rgba(224,83,47,.12);cursor:move;touch-action:none}
 .recorte-previa{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--texto-2);font-weight:600}
 .previa-caja{
