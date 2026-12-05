@@ -2867,7 +2867,7 @@ body.enfocado.fijo-riel.cajon-abierto:not(.cajon-fijo) .enf-cajon-botones{top:ca
           <p class="nota aviso-vacio" id="recorteVacio" hidden>Ahí no se ve tinta. Mueve el recuadro sobre la firma o baja la limpieza del fondo.</p>
         </div>
         <label class="campo">Nombre <input type="text" id="recorteNombre" placeholder="Ej. Firma y sello"></label>
-        <label class="campo">Ancho real (mm) <input type="number" id="recorteAnchoMm" min="5" max="300" step="1" placeholder="Ej. 40" title="Lo que mide de ancho en el papel. Pdflash lo calcula del escaneo; corrígelo si lo mediste con una regla."></label>
+        <label class="campo">Ancho real (mm) <input type="number" id="recorteAnchoMm" min="2" max="300" step="1" placeholder="Ej. 47" title="Lo que mide de ancho en el papel. Pdflash lo calcula del escaneo; corrígelo si lo mediste con una regla."></label>
         <p class="nota" id="recorteMedida"></p>
         <button class="btn btn-primario ancho" id="btnRecorteGuardar">Guardar en mis firmas</button>
         <p class="nota">Pdflash calcula sola el tono del papel, así que también sirve con fotos del sello tomadas con el celular.</p>
@@ -11190,10 +11190,10 @@ window.GRAPA_CONFIG = {
 
   G.firmaPorId = (id) => G.estado.firmas.find((f) => f.id === id) || null;
 
-  /** Un ancho en mm creíble para una firma o un sello (de 5 mm a 30 cm), o null. */
+  /** Un ancho en mm creíble para una firma o un sello (de 2 mm a 30 cm; de costado puede ser muy angosto), o null. */
   G.mmValidos = function (v) {
     const n = Number(v);
-    return isFinite(n) && n >= 5 && n <= 300 ? Math.round(n * 10) / 10 : null;
+    return isFinite(n) && n >= 2 && n <= 300 ? Math.round(n * 10) / 10 : null;
   };
 
   /** Qué fracción de la imagen ocupa la tinta (1 si no se sabe). */
@@ -11203,17 +11203,45 @@ window.GRAPA_CONFIG = {
   };
 
   /**
-   * Ancho y alto reales de la tinta en mm, o null si la firma todavía no
-   * tiene medida. `imagen` es el ancho que debe tener la imagen entera, con
-   * su margen, para que la tinta mida eso.
+   * Los tamaños de los sellos de verdad, medidos en un cuadro comparativo
+   * firmado y sellado a mano: el V°B° redondo mide 22 mm y la firma con su
+   * post-firma (o el sello del Ministerio, de dos líneas) unos 47 mm de
+   * ancho. Se distinguen por la forma de la tinta: redondo o alargado.
+   */
+  G.TAMANOS_TIPICOS = {
+    redondo: { mm: 22, nombre: 'un sello redondo' },
+    alargado: { mm: 47, nombre: 'una firma o post-firma' },
+  };
+
+  /**
+   * El tamaño típico que le toca a una firma por su forma ({ancho, alto,
+   * tinta}): `mm` es el ancho de su tinta. Una alargada de costado (más alta
+   * que ancha) mide 47 mm de alto, no de ancho, y lo dice `deCostado`.
+   */
+  G.tamanoTipico = function (firma) {
+    const t = G.tintaDe(firma);
+    const forma = (firma.ancho * t.w) / Math.max(1, firma.alto * t.h);
+    const { redondo, alargado } = G.TAMANOS_TIPICOS;
+    if (forma >= 0.71 && forma <= 1.4) return { mm: redondo.mm, nombre: redondo.nombre, deCostado: false };
+    if (forma > 1.4) return { mm: alargado.mm, nombre: alargado.nombre, deCostado: false };
+    return { mm: Math.round(alargado.mm * forma * 10) / 10, nombre: alargado.nombre, deCostado: true };
+  };
+
+  /**
+   * Ancho y alto reales de la tinta en mm. Si la firma no tiene medida propia
+   * se usa el tamaño típico de su forma (`estimada: true`), nunca un
+   * porcentaje de la hoja. `imagen` es el ancho que debe tener la imagen
+   * entera, con su margen, para que la tinta mida eso.
    */
   G.medidaFirma = function (firma) {
-    const w = firma && G.mmValidos(firma.anchoMm);
-    if (!w) return null;
+    if (!firma || !(firma.ancho > 0) || !(firma.alto > 0)) return null;
+    const propio = G.mmValidos(firma.anchoMm);
+    const tipico = propio ? null : G.tamanoTipico(firma);
+    const w = propio || tipico.mm;
     const t = G.tintaDe(firma);
     const imagen = w / t.w;
     const h = ((imagen * firma.alto) / firma.ancho) * t.h;
-    return { w, h: Math.round(h * 10) / 10, imagen };
+    return { w, h: Math.round(h * 10) / 10, imagen, estimada: !propio, tipo: tipico && tipico.nombre };
   };
 
   /** Guarda (o borra, con null) el tamaño real de una firma. */
@@ -11383,16 +11411,27 @@ window.GRAPA_CONFIG = {
   function pintaMedida() {
     const e = elRec();
     if (!e.anchoMm || !rec.resultado) return;
+    const t = rec.resultado.tinta || { w: 1, h: 1 };
+    const tipico = G.tamanoTipico(rec.resultado);
+    // Lo escaneado puede venir chico: si es un sello que Pdflash puso antes
+    // a un tamaño equivocado, medirlo copia el error. Por debajo del 92 % de
+    // un sello de verdad se propone el tamaño de verdad.
+    const escaneado = rec.mmPorPx ? rec.resultado.ancho * t.w * rec.mmPorPx : null;
+    const chico = escaneado != null && escaneado < tipico.mm * 0.92;
     if (!rec.mmEditado) {
-      const t = rec.resultado.tinta || { w: 1, h: 1 };
-      e.anchoMm.value = rec.mmPorPx ? String(Math.round(rec.resultado.ancho * t.w * rec.mmPorPx)) : '';
+      e.anchoMm.value = String(Math.round(escaneado == null || chico ? tipico.mm : escaneado));
     }
     const w = G.mmValidos(e.anchoMm.value);
-    const t = rec.resultado.tinta || { w: 1, h: 1 };
     const h = w && (w / t.w) * (rec.resultado.alto / rec.resultado.ancho) * t.h;
-    e.medida.textContent = w
-      ? `En el papel: ${formatoCm(w)} × ${formatoCm(h)}. Se colocará siempre de este tamaño.`
-      : 'Escribe cuánto mide de ancho con una regla, o se aprende la primera vez que la pongas en una hoja.';
+    let nota = w ? `Se colocará siempre a ${formatoCm(w)} × ${formatoCm(h)}.` : 'Escribe cuánto mide de ancho, en mm.';
+    if (!rec.mmEditado && w) {
+      if (escaneado == null) nota += ` Es el tamaño de ${tipico.nombre} de verdad; corrígelo si el tuyo mide distinto.`;
+      else if (chico) nota += ` En el escaneo mide solo ${formatoCm(escaneado)}, menos que ${tipico.nombre} de verdad: `
+        + 'se usa el tamaño real. Corrígelo si el tuyo es más chico.';
+      else nota = `En el papel: ${formatoCm(w)} × ${formatoCm(h)}. Se colocará siempre de este tamaño.`;
+    }
+    if (tipico.deCostado) nota += ' Parece que está de costado: pulsa «Girar 90°» para guardarla derecha.';
+    e.medida.textContent = nota;
   }
 
   const formatoCm = (mm) => (Math.round(mm) / 10).toLocaleString('es', { maximumFractionDigits: 1 }) + ' cm';
@@ -13890,10 +13929,13 @@ window.GRAPA_CONFIG = {
       const medida = G.medidaFirma(f);
       const tam = document.createElement('button');
       tam.type = 'button';
-      tam.className = 'firma-medida' + (medida ? '' : ' sin-medida');
-      tam.textContent = medida ? `${G.formatoCm(medida.w).replace(' cm', '')} × ${G.formatoCm(medida.h)}` : 'sin medir';
-      tam.title = medida ? 'Lo que mide en el papel: se coloca siempre de este tamaño. Clic para corregirlo.'
-        : 'Todavía no se sabe cuánto mide en el papel. Clic para escribirlo.';
+      const estimada = !medida || medida.estimada;
+      tam.className = 'firma-medida' + (estimada ? ' sin-medida' : '');
+      tam.textContent = medida
+        ? `${estimada ? '≈ ' : ''}${G.formatoCm(medida.w).replace(' cm', '')} × ${G.formatoCm(medida.h)}` : 'sin medir';
+      tam.title = estimada
+        ? `Tamaño típico de ${medida ? medida.tipo : 'un sello'}: se coloca así. Clic para poner la medida exacta de la tuya.`
+        : 'Lo que mide en el papel: se coloca siempre de este tamaño. Clic para corregirlo.';
       const texto = document.createElement('span');
       texto.className = 'firma-texto';
       texto.append(nom, tam);
@@ -13903,13 +13945,13 @@ window.GRAPA_CONFIG = {
           titulo: 'Tamaño real',
           mensaje: `¿Cuántos milímetros mide «${f.nombre}» de ancho en el papel? Mídelo con una regla `
             + 'sobre el sello o la firma de verdad. Se pondrá siempre de ese tamaño.',
-          valor: medida ? String(Math.round(medida.w)) : '',
+          valor: medida && !medida.estimada ? String(Math.round(medida.w)) : '',
           tipo: 'number',
           aceptar: 'Guardar',
         });
         if (valor === null) return;
         if (!G.fijarTamanoReal(f.id, Number(valor.replace(',', '.')))) {
-          G.aviso('Escribe un ancho entre 5 y 300 mm.', 'error');
+          G.aviso('Escribe un ancho entre 2 y 300 mm.', 'error');
         }
       });
       const borrar = document.createElement('button');
@@ -14618,15 +14660,15 @@ window.GRAPA_CONFIG = {
     const btnRecordar = $('#btnFirmarRecordar');
     if (!nota) return;
     const enReal = m && Math.abs(mm - m.w) < 0.6 && estiraDe(fir.sello) === 1;
-    if (m) {
+    if (m && m.estimada) {
+      nota.textContent = `Tamaño de ${m.tipo} de verdad: ${G.formatoCm(m.w)} × ${G.formatoCm(m.h)}. `
+        + 'Si el tuyo mide distinto, ajústalo y pulsa «Recordar tamaño».';
+    } else if (m) {
       nota.textContent = `Tamaño real: ${G.formatoCm(m.w)} × ${G.formatoCm(m.h)}.`
         + (enReal ? ' Está a su tamaño.' : '');
-    } else {
-      nota.textContent = 'Todavía no sabe cuánto mide en el papel: déjala del tamaño correcto y '
-        + 'pulsa «Recordar este tamaño» (o se recuerda sola al colocarla).';
     }
     if (btnReal) btnReal.disabled = !m || enReal;
-    if (btnRecordar) btnRecordar.disabled = !!m && Math.abs(mm - m.w) < 0.6;
+    if (btnRecordar) btnRecordar.disabled = !!m && !m.estimada && Math.abs(mm - m.w) < 0.6;
   }
 
   /**
@@ -14790,7 +14832,7 @@ window.GRAPA_CONFIG = {
       if (!firma || !fir.pagina) return;
       const mm = tintaMm(fir.sello, fir.pagina);
       if (!G.fijarTamanoReal(firma.id, mm)) {
-        G.aviso('Ese ancho no parece el de una firma o un sello (de 5 mm a 30 cm).', 'error');
+        G.aviso('Ese ancho no parece el de una firma o un sello (de 2 mm a 30 cm).', 'error');
         return;
       }
       pintarAnchoFirma();
@@ -14843,10 +14885,6 @@ window.GRAPA_CONFIG = {
         }
         p.sellos.push(s);
       });
-      // Una firma sin medida aprende su tamaño la primera vez que se coloca.
-      const colocada = G.firmaPorId(fir.sello.firmaId);
-      const mmTinta = tintaMm(fir.sello, fir.pagina);
-      const aprendida = colocada && !G.medidaFirma(colocada) && G.fijarTamanoReal(colocada.id, mmTinta);
       // El modal se queda abierto: la puesta pasa a verse fija y aparece otra
       // un poco más abajo, lista para colocar sin volver a entrar.
       fir.sello = Object.assign({}, fir.sello, { fy: Math.min(0.92, fir.sello.fy + 0.04) });
@@ -14855,7 +14893,6 @@ window.GRAPA_CONFIG = {
       pintar();
       pintarAnchoFirma();
       G.aviso(`Firma colocada en ${destino.length} página(s). `
-        + (aprendida ? `Desde ahora «${colocada.nombre}» se pondrá a ${G.formatoCm(mmTinta)} de ancho. ` : '')
         + 'Puedes poner otra o salir con «Listo».', 'ok');
     });
 

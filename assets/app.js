@@ -1295,10 +1295,13 @@
       const medida = G.medidaFirma(f);
       const tam = document.createElement('button');
       tam.type = 'button';
-      tam.className = 'firma-medida' + (medida ? '' : ' sin-medida');
-      tam.textContent = medida ? `${G.formatoCm(medida.w).replace(' cm', '')} × ${G.formatoCm(medida.h)}` : 'sin medir';
-      tam.title = medida ? 'Lo que mide en el papel: se coloca siempre de este tamaño. Clic para corregirlo.'
-        : 'Todavía no se sabe cuánto mide en el papel. Clic para escribirlo.';
+      const estimada = !medida || medida.estimada;
+      tam.className = 'firma-medida' + (estimada ? ' sin-medida' : '');
+      tam.textContent = medida
+        ? `${estimada ? '≈ ' : ''}${G.formatoCm(medida.w).replace(' cm', '')} × ${G.formatoCm(medida.h)}` : 'sin medir';
+      tam.title = estimada
+        ? `Tamaño típico de ${medida ? medida.tipo : 'un sello'}: se coloca así. Clic para poner la medida exacta de la tuya.`
+        : 'Lo que mide en el papel: se coloca siempre de este tamaño. Clic para corregirlo.';
       const texto = document.createElement('span');
       texto.className = 'firma-texto';
       texto.append(nom, tam);
@@ -1308,13 +1311,13 @@
           titulo: 'Tamaño real',
           mensaje: `¿Cuántos milímetros mide «${f.nombre}» de ancho en el papel? Mídelo con una regla `
             + 'sobre el sello o la firma de verdad. Se pondrá siempre de ese tamaño.',
-          valor: medida ? String(Math.round(medida.w)) : '',
+          valor: medida && !medida.estimada ? String(Math.round(medida.w)) : '',
           tipo: 'number',
           aceptar: 'Guardar',
         });
         if (valor === null) return;
         if (!G.fijarTamanoReal(f.id, Number(valor.replace(',', '.')))) {
-          G.aviso('Escribe un ancho entre 5 y 300 mm.', 'error');
+          G.aviso('Escribe un ancho entre 2 y 300 mm.', 'error');
         }
       });
       const borrar = document.createElement('button');
@@ -2023,15 +2026,15 @@
     const btnRecordar = $('#btnFirmarRecordar');
     if (!nota) return;
     const enReal = m && Math.abs(mm - m.w) < 0.6 && estiraDe(fir.sello) === 1;
-    if (m) {
+    if (m && m.estimada) {
+      nota.textContent = `Tamaño de ${m.tipo} de verdad: ${G.formatoCm(m.w)} × ${G.formatoCm(m.h)}. `
+        + 'Si el tuyo mide distinto, ajústalo y pulsa «Recordar tamaño».';
+    } else if (m) {
       nota.textContent = `Tamaño real: ${G.formatoCm(m.w)} × ${G.formatoCm(m.h)}.`
         + (enReal ? ' Está a su tamaño.' : '');
-    } else {
-      nota.textContent = 'Todavía no sabe cuánto mide en el papel: déjala del tamaño correcto y '
-        + 'pulsa «Recordar este tamaño» (o se recuerda sola al colocarla).';
     }
     if (btnReal) btnReal.disabled = !m || enReal;
-    if (btnRecordar) btnRecordar.disabled = !!m && Math.abs(mm - m.w) < 0.6;
+    if (btnRecordar) btnRecordar.disabled = !!m && !m.estimada && Math.abs(mm - m.w) < 0.6;
   }
 
   /**
@@ -2195,7 +2198,7 @@
       if (!firma || !fir.pagina) return;
       const mm = tintaMm(fir.sello, fir.pagina);
       if (!G.fijarTamanoReal(firma.id, mm)) {
-        G.aviso('Ese ancho no parece el de una firma o un sello (de 5 mm a 30 cm).', 'error');
+        G.aviso('Ese ancho no parece el de una firma o un sello (de 2 mm a 30 cm).', 'error');
         return;
       }
       pintarAnchoFirma();
@@ -2248,10 +2251,6 @@
         }
         p.sellos.push(s);
       });
-      // Una firma sin medida aprende su tamaño la primera vez que se coloca.
-      const colocada = G.firmaPorId(fir.sello.firmaId);
-      const mmTinta = tintaMm(fir.sello, fir.pagina);
-      const aprendida = colocada && !G.medidaFirma(colocada) && G.fijarTamanoReal(colocada.id, mmTinta);
       // El modal se queda abierto: la puesta pasa a verse fija y aparece otra
       // un poco más abajo, lista para colocar sin volver a entrar.
       fir.sello = Object.assign({}, fir.sello, { fy: Math.min(0.92, fir.sello.fy + 0.04) });
@@ -2260,7 +2259,6 @@
       pintar();
       pintarAnchoFirma();
       G.aviso(`Firma colocada en ${destino.length} página(s). `
-        + (aprendida ? `Desde ahora «${colocada.nombre}» se pondrá a ${G.formatoCm(mmTinta)} de ancho. ` : '')
         + 'Puedes poner otra o salir con «Listo».', 'ok');
     });
 

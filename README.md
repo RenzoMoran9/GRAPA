@@ -319,10 +319,22 @@ otro día.
    que la nueva medida sea la de siempre y **Volver a su forma original** le
    quita el estirado.
 
-Cada firma de la biblioteca enseña cuánto mide (*4 × 4 cm*); un clic en esa
-medida la corrige. Las que vienen de una imagen o de un dibujo, y las que
-guardaste antes de esta versión, salen *sin medir*: la primera vez que las
-colocas, Pdflash recuerda el tamaño con que las pusiste.
+**Tamaños reales por defecto.** Medidos en un cuadro comparativo firmado y
+sellado a mano:
+
+| Forma | Ejemplo | Tamaño |
+|---|---|---|
+| Redonda | V°B° del Ministerio de Salud | 22 mm de diámetro |
+| Alargada | firma con post-firma, sello de dos líneas del Ministerio | 47 mm de ancho |
+
+Una firma sin medida propia (de una imagen, de un dibujo o guardada antes) sale
+al tamaño de su forma, nunca a un porcentaje de la hoja. Y si al recortar un
+escaneo el sello mide menos que eso (por ejemplo, uno que el sistema había
+puesto chico), Pdflash propone el tamaño real y avisa cuánto medía; lo que
+escribas a mano manda. Si el sello está de costado, avisa que lo gires.
+
+Cada firma de la biblioteca enseña cuánto mide (*4,7 × 2,4 cm*, o *≈* si es el
+tamaño típico); un clic en esa medida pone la exacta.
 
 Pdflash **estima el tono del papel zona por zona**, así que funciona igual con una
 hoja blanca escaneada que con una foto del sello tomada con el celular, con
