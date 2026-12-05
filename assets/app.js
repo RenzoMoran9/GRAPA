@@ -1291,6 +1291,32 @@
       nom.className = 'firma-nombre';
       nom.textContent = f.nombre;
       nom.title = f.nombre;
+      // la medida es también el botón para corregirla
+      const medida = G.medidaFirma(f);
+      const tam = document.createElement('button');
+      tam.type = 'button';
+      tam.className = 'firma-medida' + (medida ? '' : ' sin-medida');
+      tam.textContent = medida ? `${G.formatoCm(medida.w).replace(' cm', '')} × ${G.formatoCm(medida.h)}` : 'sin medir';
+      tam.title = medida ? 'Lo que mide en el papel: se coloca siempre de este tamaño. Clic para corregirlo.'
+        : 'Todavía no se sabe cuánto mide en el papel. Clic para escribirlo.';
+      const texto = document.createElement('span');
+      texto.className = 'firma-texto';
+      texto.append(nom, tam);
+      tam.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        const valor = await G.pedirTexto({
+          titulo: 'Tamaño real',
+          mensaje: `¿Cuántos milímetros mide «${f.nombre}» de ancho en el papel? Mídelo con una regla `
+            + 'sobre el sello o la firma de verdad. Se pondrá siempre de ese tamaño.',
+          valor: medida ? String(Math.round(medida.w)) : '',
+          tipo: 'number',
+          aceptar: 'Guardar',
+        });
+        if (valor === null) return;
+        if (!G.fijarTamanoReal(f.id, Number(valor.replace(',', '.')))) {
+          G.aviso('Escribe un ancho entre 5 y 300 mm.', 'error');
+        }
+      });
       const borrar = document.createElement('button');
       borrar.className = 'btn btn-mini btn-peligro-suave';
       borrar.innerHTML = icono('cerrar');
@@ -1306,7 +1332,7 @@
         });
         if (sigue) G.borrarFirma(f.id);
       });
-      li.append(previa, nom, borrar);
+      li.append(previa, texto, borrar);
       li.addEventListener('click', () => { E.firmaActiva = f.id; pintarFirmas(); });
       lista.appendChild(li);
     });
@@ -1861,19 +1887,23 @@
     // La firma que se arrastra es siempre UNA NUEVA. De la última puesta solo
     // se hereda el tamaño y el giro, que es lo que ahorra trabajo al repetir;
     // ella se queda donde está, dibujada como una más de la página.
+    // Si la firma sabe cuánto mide en el papel, sale de ese tamaño: así un
+    // sello no hereda el ancho de la firma que se puso antes que él.
     const previo = pagina.sellos.filter((s) => s.rol === 'firma').slice(-1)[0];
+    const misma = previo && previo.firmaId === sel.value;
+    const real = fwReal(G.firmaPorId(sel.value), pagina);
     fir.sello = {
       rol: 'firma',
       firmaId: sel.value,
       fx: previo ? previo.fx : 0.58,
       fy: previo ? Math.min(0.92, previo.fy + 0.04) : 0.72,
-      fw: previo ? previo.fw : 0.28,
-      estira: previo ? estiraDe(previo) : 1,
+      fw: real || (previo ? previo.fw : 0.28),
+      estira: misma ? estiraDe(previo) : 1,
       giro: previo ? previo.giro || 0 : 0,
       opacidad: previo && previo.opacidad != null ? previo.opacidad : 1,
     };
 
-    $('#firmarAncho').value = Math.round(fir.sello.fw * 100);
+    pintarAnchoFirma();
     $('#firmarGiro').value = fir.sello.giro || 0;
     $('#firmarOpacidad').value = Math.round((fir.sello.opacidad == null ? 1 : fir.sello.opacidad) * 100);
     $('#modalFirmar').hidden = false;
@@ -1949,7 +1979,7 @@
     fir.pagina.sellos.splice(indice, 1);
     fir.sello = Object.assign({}, sello);
     $('#firmarSelector').value = fir.sello.firmaId;
-    $('#firmarAncho').value = Math.round(fir.sello.fw * 100);
+    pintarAnchoFirma();
     $('#firmarGiro').value = fir.sello.giro || 0;
     $('#firmarOpacidad').value = Math.round((fir.sello.opacidad == null ? 1 : fir.sello.opacidad) * 100);
     pintarPuestas();
@@ -1961,6 +1991,47 @@
   /** Cuánto se estiró la firma a lo alto respecto de su forma original (1 = sin estirar). */
   function estiraDe(s) {
     return s && s.estira > 0 ? s.estira : 1;
+  }
+
+  /** Ancho de la hoja como se ve, en milímetros de papel. */
+  const anchoHojaMm = (pagina) => (visDe(pagina).w * 25.4) / 72;
+
+  /**
+   * La fracción del ancho de la hoja que ocupa la firma a su tamaño real, o
+   * null si todavía no se sabe cuánto mide. Es lo que hace que un sello de
+   * 4 cm salga de 4 cm en un A4, en un oficio o en un A3.
+   */
+  function fwReal(firma, pagina) {
+    const m = G.medidaFirma(firma);
+    if (!m || !pagina) return null;
+    return Math.max(0.03, Math.min(1.6, m.imagen / anchoHojaMm(pagina)));
+  }
+
+  /** Cuántos mm de papel ocupa la tinta de una firma puesta (sin su margen transparente). */
+  const tintaMm = (sello, pagina) =>
+    sello.fw * anchoHojaMm(pagina) * G.tintaDe(G.firmaPorId(sello.firmaId)).w;
+
+  /** El ancho de la firma que se mueve, en mm, y lo que se sabe de su tamaño real. */
+  function pintarAnchoFirma() {
+    if (!fir.pagina || !fir.sello) return;
+    const mm = tintaMm(fir.sello, fir.pagina);
+    $('#firmarAncho').value = Math.round(mm);
+    const firma = G.firmaPorId(fir.sello.firmaId);
+    const m = G.medidaFirma(firma);
+    const nota = $('#firmarReal');
+    const btnReal = $('#btnFirmarReal');
+    const btnRecordar = $('#btnFirmarRecordar');
+    if (!nota) return;
+    const enReal = m && Math.abs(mm - m.w) < 0.6 && estiraDe(fir.sello) === 1;
+    if (m) {
+      nota.textContent = `Tamaño real: ${G.formatoCm(m.w)} × ${G.formatoCm(m.h)}.`
+        + (enReal ? ' Está a su tamaño.' : '');
+    } else {
+      nota.textContent = 'Todavía no sabe cuánto mide en el papel: déjala del tamaño correcto y '
+        + 'pulsa «Recordar este tamaño» (o se recuerda sola al colocarla).';
+    }
+    if (btnReal) btnReal.disabled = !m || enReal;
+    if (btnRecordar) btnRecordar.disabled = !!m && Math.abs(mm - m.w) < 0.6;
   }
 
   /**
@@ -2063,7 +2134,7 @@
         fir.sello.fy = Math.max(-0.2, Math.min(1.1, p.y - fir.arrastre.dy));
       } else {
         redimensionarSello(fir.arrastre, ev.clientX - p.r.left, ev.clientY - p.r.top, ev.shiftKey);
-        $('#firmarAncho').value = Math.round(fir.sello.fw * 100);
+        pintarAnchoFirma();
       }
       pintarSello();
     });
@@ -2090,17 +2161,45 @@
     $('#firmarSelector').addEventListener('change', (ev) => {
       fir.sello.firmaId = ev.target.value;
       fir.sello.estira = 1;   // otra imagen: empieza con su forma de verdad
+      const real = fwReal(G.firmaPorId(ev.target.value), fir.pagina);
+      if (real) fir.sello.fw = real;   // y con su tamaño de verdad, si se sabe
       E.firmaActiva = ev.target.value;
+      pintarAnchoFirma();
       pintarSello();
       pintarFirmas();
     });
     $('#firmarAncho').addEventListener('input', (ev) => {
-      fir.sello.fw = Math.max(0.03, Math.min(1.6, Number(ev.target.value) / 100));
+      const mm = Number(ev.target.value);
+      if (!(mm > 0) || !fir.pagina) return;
+      const t = G.tintaDe(G.firmaPorId(fir.sello.firmaId));
+      fir.sello.fw = Math.max(0.03, Math.min(1.6, mm / t.w / anchoHojaMm(fir.pagina)));
+      pintarAnchoFirma();
+      $('#firmarAncho').value = ev.target.value;   // no pisar lo que se está escribiendo
       pintarSello();
     });
     $('#btnFirmarForma').addEventListener('click', () => {
       fir.sello.estira = 1;
+      pintarAnchoFirma();
       pintarSello();
+    });
+    $('#btnFirmarReal').addEventListener('click', () => {
+      const real = fwReal(G.firmaPorId(fir.sello.firmaId), fir.pagina);
+      if (!real) return;
+      fir.sello.fw = real;
+      fir.sello.estira = 1;
+      pintarAnchoFirma();
+      pintarSello();
+    });
+    $('#btnFirmarRecordar').addEventListener('click', () => {
+      const firma = G.firmaPorId(fir.sello.firmaId);
+      if (!firma || !fir.pagina) return;
+      const mm = tintaMm(fir.sello, fir.pagina);
+      if (!G.fijarTamanoReal(firma.id, mm)) {
+        G.aviso('Ese ancho no parece el de una firma o un sello (de 5 mm a 30 cm).', 'error');
+        return;
+      }
+      pintarAnchoFirma();
+      G.aviso(`«${firma.nombre}» se pondrá siempre a ${G.formatoCm(mm)} de ancho.`, 'ok');
     });
     $('#firmarGiro').addEventListener('input', (ev) => {
       fir.sello.giro = Number(ev.target.value) || 0;
@@ -2133,14 +2232,35 @@
       marcar();
       // Se añade, no se reemplaza: antes borraba la firma anterior que tuviera
       // el mismo sello, así que la segunda se comía a la primera.
-      destino.forEach((p) => { p.sellos.push(Object.assign({}, fir.sello)); });
+      // El ancho se guarda como fracción de la hoja: en una hoja de otro
+      // tamaño se recalcula para que mida lo mismo en el papel.
+      const mmPuesto = fir.sello.fw * anchoHojaMm(fir.pagina);
+      destino.forEach((p) => {
+        const s = Object.assign({}, fir.sello);
+        if (p !== fir.pagina) {
+          const firma = G.firmaPorId(s.firmaId);
+          const prop = firma ? (firma.alto / firma.ancho) * estiraDe(s) : 1;
+          const vis = visDe(p);
+          s.fw = Math.max(0.03, Math.min(1.6, mmPuesto / anchoHojaMm(p)));
+          const alto = (s.fw * vis.w * prop) / vis.h;
+          s.fx = Math.max(-0.2, Math.min(s.fx, 1 - s.fw));
+          s.fy = Math.max(-0.2, Math.min(s.fy, 1 - alto));
+        }
+        p.sellos.push(s);
+      });
+      // Una firma sin medida aprende su tamaño la primera vez que se coloca.
+      const colocada = G.firmaPorId(fir.sello.firmaId);
+      const mmTinta = tintaMm(fir.sello, fir.pagina);
+      const aprendida = colocada && !G.medidaFirma(colocada) && G.fijarTamanoReal(colocada.id, mmTinta);
       // El modal se queda abierto: la puesta pasa a verse fija y aparece otra
       // un poco más abajo, lista para colocar sin volver a entrar.
       fir.sello = Object.assign({}, fir.sello, { fy: Math.min(0.92, fir.sello.fy + 0.04) });
       pintarPuestas();
       pintarSello();
       pintar();
+      pintarAnchoFirma();
       G.aviso(`Firma colocada en ${destino.length} página(s). `
+        + (aprendida ? `Desde ahora «${colocada.nombre}» se pondrá a ${G.formatoCm(mmTinta)} de ancho. ` : '')
         + 'Puedes poner otra o salir con «Listo».', 'ok');
     });
 
@@ -8941,7 +9061,7 @@
       try {
         const lienzo = await G.firmaDesdeArchivo(file);
         const res = G.limpiarFondo(lienzo, { mono: false, recortar: true });
-        G.guardarFirma(file.name.replace(/\.[^.]+$/, ''), res.dataUrl, res.ancho, res.alto);
+        G.guardarFirma(file.name.replace(/\.[^.]+$/, ''), res.dataUrl, res.ancho, res.alto, { tinta: res.tinta });
         G.aviso('Firma añadida desde la imagen.', 'ok');
       } catch (e) {
         G.aviso('No se pudo usar la imagen: ' + e.message, 'error');
