@@ -528,6 +528,91 @@ const PRUEBAS = {
     }
   },
 
+  async 'firmar: el sello mide en el papel lo mismo que en el escaneo, en hojas de cualquier tamaño'({ page }) {
+    // un «escaneo» A4 con un sello rojo de 50 × 25 mm, y una hoja A3 detrás
+    const mm = (v) => (v * 72) / 25.4;
+    const b64 = await page.evaluate(async ({ s50, s25 }) => {
+      const { PDFDocument, rgb } = window.PDFLib;
+      const doc = await PDFDocument.create();
+      const a4 = doc.addPage([595.28, 841.89]);
+      a4.drawRectangle({ x: 200, y: 400, width: s50, height: s25, color: rgb(0.85, 0, 0) });
+      doc.addPage([841.89, 1190.55]);
+      const bytes = await doc.save();
+      let t = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) t += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return btoa(t);
+    }, { s50: mm(50), s25: mm(25) });
+    await page.setInputFiles('#entradaArchivos', [{ name: 'Escaneo.pdf', mimeType: 'application/pdf', buffer: Buffer.from(b64, 'base64') }]);
+    await esperarCarga(page);
+
+    // recortarlo: Pdflash propone el ancho que tiene en el papel
+    await page.evaluate(() => window.Grapa.abrirRecorte(window.Grapa.estado.paginas[0]));
+    await page.waitForSelector('#modalRecorte:not([hidden])');
+    await esperarCarga(page);
+    const env = await page.$eval('#recorteEnvoltura', (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+    const fx = (pt) => env.x + (pt / 595.28) * env.w, fy = (pt) => env.y + ((841.89 - pt) / 841.89) * env.h;
+    await page.mouse.move(fx(185), fy(400 + mm(25) + 15));
+    await page.mouse.down();
+    await page.mouse.move(fx(200 + mm(50) + 15), fy(385), { steps: 4 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector('#recorteAnchoMm').value !== '');
+    const propuesto = Number(await page.inputValue('#recorteAnchoMm'));
+    afirmar(Math.abs(propuesto - 50) <= 1, 'propone 50 mm de ancho, lo que mide en el papel', propuesto);
+    afirmar(/5 cm × 2,5 cm/.test(await page.textContent('#recorteMedida')), 'y lo dice en cm', await page.textContent('#recorteMedida'));
+    await page.fill('#recorteNombre', 'Sello');
+    await page.click('#btnRecorteGuardar');
+    const firma = await page.evaluate(() => window.Grapa.estado.firmas[0]);
+    afirmar(Math.abs(firma.anchoMm - 50) <= 1, 'la firma guarda su ancho real', firma.anchoMm);
+    afirmar(/5 × 2,5 cm/.test(await page.textContent('#listaFirmas')), 'la biblioteca enseña cuánto mide', await page.textContent('#listaFirmas'));
+
+    // al colocarla sale de su tamaño, sin tocar nada
+    await page.evaluate(() => { document.querySelector('#rejilla .pag').scrollIntoView(); });
+    await page.hover('#rejilla .pag');
+    await page.click('#rejilla .pag .pag-acciones button[title="Colocar firma o sello"]');
+    await page.waitForSelector('#firmarSello:not([hidden])');
+    await page.waitForTimeout(200);
+    afirmar(Number(await page.inputValue('#firmarAncho')) === 50, 'el ancho dice 50 mm', await page.inputValue('#firmarAncho'));
+    afirmar(await page.isDisabled('#btnFirmarReal'), 'ya está a su tamaño real');
+    const tinta = (sello, wPt) => sello.fw * ((wPt * 25.4) / 72) * firma.tinta.w;
+
+    // agrandarla y volver al tamaño real
+    await page.fill('#firmarAncho', '80');
+    afirmar(!(await page.isDisabled('#btnFirmarReal')), 'agrandada, se puede volver al tamaño real');
+    await page.click('#btnFirmarReal');
+    afirmar(Number(await page.inputValue('#firmarAncho')) === 50, '«Tamaño real» la deja en 50 mm', await page.inputValue('#firmarAncho'));
+
+    // a todas: en el A3 mide lo mismo en el papel, no un 41 % más
+    await page.selectOption('#firmarAlcance', 'todas');
+    await page.click('#btnFirmarAplicar');
+    await page.click('#btnFirmarListo');
+    const sellos = await page.evaluate(() => window.Grapa.estado.paginas.map((p) => p.sellos.find((s) => s.rol === 'firma')));
+    afirmar(Math.abs(tinta(sellos[0], 595.28) - 50) < 0.6, 'en el A4 mide 50 mm', tinta(sellos[0], 595.28));
+    afirmar(Math.abs(tinta(sellos[1], 841.89) - 50) < 0.6, 'en el A3 también 50 mm', tinta(sellos[1], 841.89));
+
+    // una firma sin medida aprende su tamaño la primera vez que se coloca
+    await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 300; c.height = 100;
+      const x = c.getContext('2d');
+      x.fillStyle = '#0000c0'; x.fillRect(0, 0, 300, 100);
+      window.Grapa.guardarFirma('Dibujada', c.toDataURL('image/png'), 300, 100);
+    });
+    afirmar(/sin medir/.test(await page.textContent('#listaFirmas')), 'la nueva sale «sin medir»');
+    await page.hover('#rejilla .pag');
+    await page.click('#rejilla .pag .pag-acciones button[title="Colocar firma o sello"]');
+    await page.waitForSelector('#firmarSello:not([hidden])');
+    await page.selectOption('#firmarSelector', { label: 'Dibujada' });
+    await page.fill('#firmarAncho', '60');
+    await page.selectOption('#firmarAlcance', 'pagina');
+    await page.click('#btnFirmarAplicar');
+    const aprendida = await page.evaluate(() => window.Grapa.estado.firmas.find((f) => f.nombre === 'Dibujada').anchoMm);
+    afirmar(Math.abs(aprendida - 60) < 0.6, 'recuerda los 60 mm con que se puso', aprendida);
+    // y el sello, que sí tenía medida, no hereda el ancho de la firma de antes
+    await page.selectOption('#firmarSelector', { label: 'Sello' });
+    afirmar(Number(await page.inputValue('#firmarAncho')) === 50, 'al cambiar al sello vuelve a sus 50 mm', await page.inputValue('#firmarAncho'));
+    await page.click('#btnFirmarListo');
+  },
+
   async 'firmar: los bordes estiran solo a lo alto o a lo ancho, y el PDF sale igual'({ page }) {
     await abrir(page, ['Base', 1]);
     // una firma de 200×50, toda roja (el texto de la hoja es negro), sin pasar por el escaneo

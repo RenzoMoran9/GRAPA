@@ -149,7 +149,8 @@
    * @param {{limpieza:number, intensidad:number, mono:boolean,
    *          recortar:boolean, motitas:boolean}} opciones
    *          limpieza e intensidad van de 0 a 1; 0.5 es el punto automático.
-   * @returns {{dataUrl:string, ancho:number, alto:number, vacia:boolean}}
+   * @returns {{dataUrl:string, ancho:number, alto:number,
+   *            tinta:{w:number,h:number}, vacia:boolean}}
    */
   G.limpiarFondo = function (origen, opciones) {
     const o = Object.assign(
@@ -229,6 +230,7 @@
 
     // 9. recorte de los márgenes vacíos
     let x0 = 0, y0 = 0, x1 = w, y1 = h;
+    let tw = w, th = h;   // lo que ocupa la tinta, sin el margen que se le deja
     if (o.recortar && tinta) {
       const filas = new Uint32Array(h), cols = new Uint32Array(w);
       for (let y = 0; y < h; y++) {
@@ -243,6 +245,7 @@
       while (x0 < w && cols[x0] < minCol) x0++;
       while (x1 > x0 + 1 && cols[x1 - 1] < minCol) x1--;
       if (x1 - x0 < 4 || y1 - y0 < 4) { x0 = 0; y0 = 0; x1 = w; y1 = h; }
+      tw = x1 - x0; th = y1 - y0;
       const margen = Math.round(Math.max(w, h) * 0.012);
       x0 = Math.max(0, x0 - margen); y0 = Math.max(0, y0 - margen);
       x1 = Math.min(w, x1 + margen); y1 = Math.min(h, y1 + margen);
@@ -260,17 +263,32 @@
       dataUrl: salida.toDataURL('image/png'),
       ancho: salida.width,
       alto: salida.height,
+      // fracción de la imagen que es tinta: para medirla como se mide en el papel
+      tinta: { w: Math.min(1, tw / salida.width), h: Math.min(1, th / salida.height) },
       vacia: tinta < total * 0.0004,
     };
   };
 
   /* ---------- alta / baja en la biblioteca ---------- */
-  G.guardarFirma = function (nombre, dataUrl, ancho, alto) {
+  /**
+   * `extra.anchoMm` es el ancho de verdad de la tinta, en papel: con él la
+   * firma se coloca siempre del mismo tamaño, sea la hoja A4, oficio o A3.
+   * Sin él (una imagen suelta o un dibujo) se aprende la primera vez que se
+   * pone en una hoja. `extra.tinta` dice qué parte de la imagen es tinta (el
+   * resto es el margen transparente del recorte).
+   */
+  G.guardarFirma = function (nombre, dataUrl, ancho, alto, extra) {
+    const o = extra || {};
     const firma = {
       id: 'firma-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       nombre: (nombre || '').trim() || 'Firma ' + (G.estado.firmas.length + 1),
       dataUrl, ancho, alto,
     };
+    if (o.tinta && o.tinta.w > 0.3 && o.tinta.h > 0.3) {
+      firma.tinta = { w: Math.min(1, o.tinta.w), h: Math.min(1, o.tinta.h) };
+    }
+    const mm = G.mmValidos(o.anchoMm);
+    if (mm) firma.anchoMm = mm;
     G.estado.firmas.push(firma);
     G.estado.firmaActiva = firma.id;
     const ok = G.almacen.escribir(G.estado.firmas);
@@ -286,6 +304,43 @@
   };
 
   G.firmaPorId = (id) => G.estado.firmas.find((f) => f.id === id) || null;
+
+  /** Un ancho en mm creíble para una firma o un sello (de 5 mm a 30 cm), o null. */
+  G.mmValidos = function (v) {
+    const n = Number(v);
+    return isFinite(n) && n >= 5 && n <= 300 ? Math.round(n * 10) / 10 : null;
+  };
+
+  /** Qué fracción de la imagen ocupa la tinta (1 si no se sabe). */
+  G.tintaDe = function (firma) {
+    const t = firma && firma.tinta;
+    return t && t.w > 0 && t.h > 0 ? t : { w: 1, h: 1 };
+  };
+
+  /**
+   * Ancho y alto reales de la tinta en mm, o null si la firma todavía no
+   * tiene medida. `imagen` es el ancho que debe tener la imagen entera, con
+   * su margen, para que la tinta mida eso.
+   */
+  G.medidaFirma = function (firma) {
+    const w = firma && G.mmValidos(firma.anchoMm);
+    if (!w) return null;
+    const t = G.tintaDe(firma);
+    const imagen = w / t.w;
+    const h = ((imagen * firma.alto) / firma.ancho) * t.h;
+    return { w, h: Math.round(h * 10) / 10, imagen };
+  };
+
+  /** Guarda (o borra, con null) el tamaño real de una firma. */
+  G.fijarTamanoReal = function (id, anchoMm) {
+    const firma = G.firmaPorId(id);
+    if (!firma) return false;
+    const mm = G.mmValidos(anchoMm);
+    if (mm) firma.anchoMm = mm; else delete firma.anchoMm;
+    const ok = G.almacen.escribir(G.estado.firmas);
+    if (G.alCambiarFirmas) G.alCambiarFirmas(ok);
+    return !!mm;
+  };
 
   /* ---------- importar desde imagen ---------- */
   G.firmaDesdeArchivo = function (file) {
@@ -319,6 +374,8 @@
     marco: null,       // {x,y,w,h} en fracciones del lienzo
     arrastre: null,
     temporizador: null,
+    mmPorPx: null,     // cuánto mide en papel un píxel del lienzo
+    mmEditado: false,  // la persona escribió el ancho real a mano
   };
 
   function elRec() {
@@ -336,6 +393,8 @@
       previa: $('#recortePrevia'),
       vacio: $('#recorteVacio'),
       nombre: $('#recorteNombre'),
+      anchoMm: $('#recorteAnchoMm'),
+      medida: $('#recorteMedida'),
     };
   }
 
@@ -358,6 +417,9 @@
     e.marco.hidden = true;
     e.previa.removeAttribute('src');
     e.nombre.value = '';
+    rec.mmEditado = false;
+    if (e.anchoMm) e.anchoMm.value = '';
+    if (e.medida) e.medida.textContent = '';
     e.modal.hidden = false;
     await cargarPaginaRecorte();
   };
@@ -371,6 +433,18 @@
       const virtual = Object.assign({}, pagina, { giro: G.norm(pagina.giro + rec.giro) });
       const lienzo = await G.renderGrande(virtual, 1700);
       rec.fuente = lienzo;
+      // La hoja escaneada mide lo que mide el papel (un A4 escaneado es un A4
+      // en el PDF), así que de su tamaño sale cuánto mide cada píxel. Se usa
+      // el área para que no importe hacia dónde esté girada.
+      const fuente = G.estado.fuentes.get(pagina.fuenteId);
+      const meta = fuente && fuente.paginas && fuente.paginas[pagina.indice];
+      rec.mmPorPx = null;
+      if (meta && meta.w && meta.h) {
+        const ptPorPx = Math.sqrt((meta.w * meta.h) / (lienzo.width * lienzo.height));
+        const anchoHojaMm = (Math.min(meta.w, meta.h) * 25.4) / 72;
+        // una «hoja» de 3 m o de 3 cm es una foto metida en un PDF: no sirve de regla
+        if (anchoHojaMm >= 70 && anchoHojaMm <= 450) rec.mmPorPx = (ptPorPx * 25.4) / 72;
+      }
       e.lienzo.width = lienzo.width;
       e.lienzo.height = lienzo.height;
       e.lienzo.getContext('2d').drawImage(lienzo, 0, 0);
@@ -416,8 +490,28 @@
       rec.resultado = res;
       e.previa.src = res.dataUrl;
       e.vacio.hidden = !res.vacia;
+      pintaMedida();
     }, 90);
   }
+
+  /** Propone el ancho real de lo recortado (lo que mide en el papel escaneado). */
+  function pintaMedida() {
+    const e = elRec();
+    if (!e.anchoMm || !rec.resultado) return;
+    if (!rec.mmEditado) {
+      const t = rec.resultado.tinta || { w: 1, h: 1 };
+      e.anchoMm.value = rec.mmPorPx ? String(Math.round(rec.resultado.ancho * t.w * rec.mmPorPx)) : '';
+    }
+    const w = G.mmValidos(e.anchoMm.value);
+    const t = rec.resultado.tinta || { w: 1, h: 1 };
+    const h = w && (w / t.w) * (rec.resultado.alto / rec.resultado.ancho) * t.h;
+    e.medida.textContent = w
+      ? `En el papel: ${formatoCm(w)} × ${formatoCm(h)}. Se colocará siempre de este tamaño.`
+      : 'Escribe cuánto mide de ancho con una regla, o se aprende la primera vez que la pongas en una hoja.';
+  }
+
+  const formatoCm = (mm) => (Math.round(mm) / 10).toLocaleString('es', { maximumFractionDigits: 1 }) + ' cm';
+  G.formatoCm = formatoCm;
 
   function iniciaRecorteUI() {
     const e = elRec();
@@ -435,6 +529,12 @@
     });
     [e.limpieza, e.intensidad, e.motitas, e.mono, e.recortar]
       .forEach((c) => c.addEventListener('input', actualizaPrevia));
+    if (e.anchoMm) {
+      e.anchoMm.addEventListener('input', () => {
+        rec.mmEditado = e.anchoMm.value.trim() !== '';
+        pintaMedida();
+      });
+    }
     $('#btnRecorteAuto').addEventListener('click', () => {
       e.limpieza.value = 50;
       e.intensidad.value = 50;
@@ -503,9 +603,12 @@
         G.aviso('El recuadro está casi vacío: ahí no se ve tinta.', 'error');
         return;
       }
-      G.guardarFirma(e.nombre.value, rec.resultado.dataUrl, rec.resultado.ancho, rec.resultado.alto);
+      const mm = e.anchoMm ? G.mmValidos(e.anchoMm.value) : null;
+      G.guardarFirma(e.nombre.value, rec.resultado.dataUrl, rec.resultado.ancho, rec.resultado.alto,
+        { anchoMm: mm, tinta: rec.resultado.tinta });
       e.modal.hidden = true;
-      G.aviso('Firma guardada en tu biblioteca.', 'ok');
+      G.aviso(mm ? `Firma guardada: se pondrá siempre a ${formatoCm(mm)} de ancho, como en el papel.`
+        : 'Firma guardada en tu biblioteca.', 'ok');
     });
   }
 
@@ -574,7 +677,9 @@
       const c = document.createElement('canvas');
       c.width = x1 - x0 + 1; c.height = y1 - y0 + 1;
       c.getContext('2d').drawImage(lienzo, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
-      G.guardarFirma($('#dibujoNombre').value, c.toDataURL('image/png'), c.width, c.height);
+      G.guardarFirma($('#dibujoNombre').value, c.toDataURL('image/png'), c.width, c.height, {
+        tinta: { w: Math.max(0.3, (c.width - 2 * m) / c.width), h: Math.max(0.3, (c.height - 2 * m) / c.height) },
+      });
       ctx.clearRect(0, 0, lienzo.width, lienzo.height);
       huboTrazo = false;
       $('#modalDibujo').hidden = true;

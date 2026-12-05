@@ -302,13 +302,27 @@ otro día.
 1. Escanea tu firma y sello sobre una hoja y abre ese PDF en Pdflash.
 2. **Firmas y sellos → Desde escaneo**: encierra la firma en un recuadro y
    Pdflash **le quita el fondo**, dejándola transparente y recortada.
-3. Guárdala con un nombre. Queda en **ese navegador**: no se sube a ningún lado.
-4. Para usarla, el botón **✍** de cualquier página: la arrastras al sitio
-   exacto, la agrandas o achicas desde las esquinas (sin deformarla; con
-   **Mayús**, libre), la estiras **solo a lo alto** desde el borde de arriba o
-   de abajo, o **solo a lo ancho** desde los costados, y la aplicas a esa
-   página, a las seleccionadas, a todas o solo a la última. **Volver a su forma
-   original** le quita el estirado.
+3. Pdflash **mide la firma en el papel**: como la hoja escaneada mide lo que
+   mide el papel, sabe que tu sello tiene, por ejemplo, 4 cm de ancho, y lo
+   propone en *Ancho real (mm)*. Si lo mediste con una regla, corrígelo ahí.
+4. Guárdala con un nombre. Queda en **ese navegador**: no se sube a ningún lado.
+5. Para usarla, el botón **✍** de cualquier página. **Sale ya de su tamaño
+   real**, sin agrandarla ni achicarla: un sello de 4 cm mide 4 cm en un A4, en
+   un oficio o en un A3, y no hereda el ancho de la firma que pusiste antes.
+   Solo la arrastras al sitio exacto y la aplicas a esa página, a las
+   seleccionadas, a todas o solo a la última; en hojas de otro tamaño se
+   recalcula para que mida lo mismo en el papel.
+6. Si hace falta, la agrandas o achicas desde las esquinas (sin deformarla; con
+   **Mayús**, libre) o escribiendo el **ancho en mm**; la estiras **solo a lo
+   alto** desde el borde de arriba o de abajo, o **solo a lo ancho** desde los
+   costados. **Tamaño real** la devuelve a su medida, **Recordar tamaño** hace
+   que la nueva medida sea la de siempre y **Volver a su forma original** le
+   quita el estirado.
+
+Cada firma de la biblioteca enseña cuánto mide (*4 × 4 cm*); un clic en esa
+medida la corrige. Las que vienen de una imagen o de un dibujo, y las que
+guardaste antes de esta versión, salen *sin medir*: la primera vez que las
+colocas, Pdflash recuerda el tamaño con que las pusiste.
 
 Pdflash **estima el tono del papel zona por zona**, así que funciona igual con una
 hoja blanca escaneada que con una foto del sello tomada con el celular, con
