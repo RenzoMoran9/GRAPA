@@ -305,10 +305,10 @@
 
   G.firmaPorId = (id) => G.estado.firmas.find((f) => f.id === id) || null;
 
-  /** Un ancho en mm creíble para una firma o un sello (de 5 mm a 30 cm), o null. */
+  /** Un ancho en mm creíble para una firma o un sello (de 2 mm a 30 cm; de costado puede ser muy angosto), o null. */
   G.mmValidos = function (v) {
     const n = Number(v);
-    return isFinite(n) && n >= 5 && n <= 300 ? Math.round(n * 10) / 10 : null;
+    return isFinite(n) && n >= 2 && n <= 300 ? Math.round(n * 10) / 10 : null;
   };
 
   /** Qué fracción de la imagen ocupa la tinta (1 si no se sabe). */
@@ -318,17 +318,45 @@
   };
 
   /**
-   * Ancho y alto reales de la tinta en mm, o null si la firma todavía no
-   * tiene medida. `imagen` es el ancho que debe tener la imagen entera, con
-   * su margen, para que la tinta mida eso.
+   * Los tamaños de los sellos de verdad, medidos en un cuadro comparativo
+   * firmado y sellado a mano: el V°B° redondo mide 22 mm y la firma con su
+   * post-firma (o el sello del Ministerio, de dos líneas) unos 47 mm de
+   * ancho. Se distinguen por la forma de la tinta: redondo o alargado.
+   */
+  G.TAMANOS_TIPICOS = {
+    redondo: { mm: 22, nombre: 'un sello redondo' },
+    alargado: { mm: 47, nombre: 'una firma o post-firma' },
+  };
+
+  /**
+   * El tamaño típico que le toca a una firma por su forma ({ancho, alto,
+   * tinta}): `mm` es el ancho de su tinta. Una alargada de costado (más alta
+   * que ancha) mide 47 mm de alto, no de ancho, y lo dice `deCostado`.
+   */
+  G.tamanoTipico = function (firma) {
+    const t = G.tintaDe(firma);
+    const forma = (firma.ancho * t.w) / Math.max(1, firma.alto * t.h);
+    const { redondo, alargado } = G.TAMANOS_TIPICOS;
+    if (forma >= 0.71 && forma <= 1.4) return { mm: redondo.mm, nombre: redondo.nombre, deCostado: false };
+    if (forma > 1.4) return { mm: alargado.mm, nombre: alargado.nombre, deCostado: false };
+    return { mm: Math.round(alargado.mm * forma * 10) / 10, nombre: alargado.nombre, deCostado: true };
+  };
+
+  /**
+   * Ancho y alto reales de la tinta en mm. Si la firma no tiene medida propia
+   * se usa el tamaño típico de su forma (`estimada: true`), nunca un
+   * porcentaje de la hoja. `imagen` es el ancho que debe tener la imagen
+   * entera, con su margen, para que la tinta mida eso.
    */
   G.medidaFirma = function (firma) {
-    const w = firma && G.mmValidos(firma.anchoMm);
-    if (!w) return null;
+    if (!firma || !(firma.ancho > 0) || !(firma.alto > 0)) return null;
+    const propio = G.mmValidos(firma.anchoMm);
+    const tipico = propio ? null : G.tamanoTipico(firma);
+    const w = propio || tipico.mm;
     const t = G.tintaDe(firma);
     const imagen = w / t.w;
     const h = ((imagen * firma.alto) / firma.ancho) * t.h;
-    return { w, h: Math.round(h * 10) / 10, imagen };
+    return { w, h: Math.round(h * 10) / 10, imagen, estimada: !propio, tipo: tipico && tipico.nombre };
   };
 
   /** Guarda (o borra, con null) el tamaño real de una firma. */
@@ -498,16 +526,27 @@
   function pintaMedida() {
     const e = elRec();
     if (!e.anchoMm || !rec.resultado) return;
+    const t = rec.resultado.tinta || { w: 1, h: 1 };
+    const tipico = G.tamanoTipico(rec.resultado);
+    // Lo escaneado puede venir chico: si es un sello que Pdflash puso antes
+    // a un tamaño equivocado, medirlo copia el error. Por debajo del 92 % de
+    // un sello de verdad se propone el tamaño de verdad.
+    const escaneado = rec.mmPorPx ? rec.resultado.ancho * t.w * rec.mmPorPx : null;
+    const chico = escaneado != null && escaneado < tipico.mm * 0.92;
     if (!rec.mmEditado) {
-      const t = rec.resultado.tinta || { w: 1, h: 1 };
-      e.anchoMm.value = rec.mmPorPx ? String(Math.round(rec.resultado.ancho * t.w * rec.mmPorPx)) : '';
+      e.anchoMm.value = String(Math.round(escaneado == null || chico ? tipico.mm : escaneado));
     }
     const w = G.mmValidos(e.anchoMm.value);
-    const t = rec.resultado.tinta || { w: 1, h: 1 };
     const h = w && (w / t.w) * (rec.resultado.alto / rec.resultado.ancho) * t.h;
-    e.medida.textContent = w
-      ? `En el papel: ${formatoCm(w)} × ${formatoCm(h)}. Se colocará siempre de este tamaño.`
-      : 'Escribe cuánto mide de ancho con una regla, o se aprende la primera vez que la pongas en una hoja.';
+    let nota = w ? `Se colocará siempre a ${formatoCm(w)} × ${formatoCm(h)}.` : 'Escribe cuánto mide de ancho, en mm.';
+    if (!rec.mmEditado && w) {
+      if (escaneado == null) nota += ` Es el tamaño de ${tipico.nombre} de verdad; corrígelo si el tuyo mide distinto.`;
+      else if (chico) nota += ` En el escaneo mide solo ${formatoCm(escaneado)}, menos que ${tipico.nombre} de verdad: `
+        + 'se usa el tamaño real. Corrígelo si el tuyo es más chico.';
+      else nota = `En el papel: ${formatoCm(w)} × ${formatoCm(h)}. Se colocará siempre de este tamaño.`;
+    }
+    if (tipico.deCostado) nota += ' Parece que está de costado: pulsa «Girar 90°» para guardarla derecha.';
+    e.medida.textContent = nota;
   }
 
   const formatoCm = (mm) => (Math.round(mm) / 10).toLocaleString('es', { maximumFractionDigits: 1 }) + ' cm';
