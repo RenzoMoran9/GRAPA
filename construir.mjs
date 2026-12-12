@@ -58,7 +58,11 @@ const css = leer('assets/styles.css')
   '\n/* la envoltura del visor limita las imágenes; los sellos se miden solos */\n' +
   '.sello-mini{max-width:none}\n';
 
-const partes = [CREDITOS + '<title>Pdflash</title>', '<style>\n' + css + '\n</style>', cuerpo];
+// La marca de versión va escrita dentro: con ella Grapa.html sabe si en la web ya hay una más nueva
+const version = (/assets\/app\.js\?v=([\w.-]+)/.exec(html) || [])[1];
+if (!version) throw new Error('no se encontró la marca de versión (?v=) de app.js en index.html');
+const partes = [CREDITOS + '<title>Pdflash</title>', '<style>\n' + css + '\n</style>', cuerpo,
+  `<script>window.PDFLASH_VERSION = '${version}';</script>`];
 for (const ruta of GUIONES) {
   let js = leer(ruta);
   if (/<\/script/i.test(js)) throw new Error('cierre de script dentro de ' + ruta);

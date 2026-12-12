@@ -580,6 +580,10 @@ body.sin-panel .marca #btnPanel{background:var(--acento-tenue);color:var(--acent
 .aviso .aviso-accion:hover:not(:disabled){border-color:var(--texto-3);background:var(--fondo-2)}
 .aviso-veces{margin-left:6px;font-size:11.5px;color:var(--texto-3)}
 .aviso-veces:empty{display:none}
+/* el que no se va solo (versión nueva) lleva su × y recibe el clic */
+.aviso.fijo{position:relative;padding-right:30px;pointer-events:auto}
+.aviso-cerrar{position:absolute;top:4px;right:6px;border:0;background:none;color:var(--texto-3);font-size:16px;line-height:1;padding:4px;cursor:pointer}
+.aviso-cerrar:hover{color:var(--texto)}
 @keyframes entra{from{opacity:0;transform:translateY(8px)}}
 .cargando{
   position:fixed;inset:0;background:rgba(12,16,22,.5);display:grid;place-items:center;z-index:90;
@@ -3011,6 +3015,8 @@ body.enfocado.fijo-riel.cajon-abierto:not(.cajon-fijo) .enf-cajon-botones{top:ca
 
 <div class="avisos" id="avisos"></div>
 <div class="cargando" id="cargando" hidden><div class="giro"></div><span id="cargandoTexto">Procesando…</span><button class="btn cargando-cancelar" id="cargandoCancelar" type="button" hidden>Cancelar</button></div>
+
+<script>window.PDFLASH_VERSION = '20261212a';</script>
 
 <!-- lib/pdf-lib.min.js -->
 <script>
@@ -12651,10 +12657,12 @@ window.GRAPA_CONFIG = {
    * carga de archivos para sumar en un solo aviso). El mismo aviso repetido
    * no se apila: se cuenta «×2» en el que ya está. Y nunca hay más de cuatro
    * a la vista: con diez archivos cargados de uno en uno, la pila tapaba media
-   * pantalla.
+   * pantalla. Con «opciones.fijo» no se va solo: se queda hasta que se pulsa
+   * su botón o su ×.
    */
   const MAX_AVISOS = 4;
-  G.aviso = function (texto, tipo, accion) {
+  G.aviso = function (texto, tipo, accion, opciones) {
+    const fijo = !!(opciones && opciones.fijo);
     const caja = $('#avisos');
     const vivos = () => Array.from(caja.children).filter((x) => !x.classList.contains('saliendo'));
     const igual = !accion && vivos().find((x) => x.dataset.texto === texto && x.dataset.tipo === (tipo || '') && !x.querySelector('.aviso-accion'));
@@ -12690,8 +12698,21 @@ window.GRAPA_CONFIG = {
       b.addEventListener('click', () => { el.remove(); accion.fn(); });
       el.appendChild(b);
     }
+    if (fijo) {
+      el._fijo = true;
+      el.classList.add('fijo');
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'aviso-cerrar';
+      x.title = 'Cerrar';
+      x.setAttribute('aria-label', 'Cerrar');
+      x.textContent = '×';
+      x.addEventListener('click', quitar);
+      el.appendChild(x);
+    }
     el._programar = () => {
       clearTimeout(el._reloj);
+      if (fijo) return;
       el._reloj = setTimeout(quitar, accion ? 9000 : tipo === 'error' ? 5200 : 3200);
     };
     el._mando = {
@@ -12703,7 +12724,7 @@ window.GRAPA_CONFIG = {
     // los de más: se va el más viejo (los que llevan botón, los últimos)
     const lista = vivos();
     while (lista.length > MAX_AVISOS) {
-      const viejo = lista.find((x) => !x.querySelector('.aviso-accion')) || lista[0];
+      const viejo = lista.find((x) => !x.querySelector('.aviso-accion')) || lista.find((x) => !x._fijo) || lista[0];
       lista.splice(lista.indexOf(viejo), 1);
       viejo.classList.add('saliendo');
       viejo.remove();
@@ -21840,6 +21861,84 @@ window.GRAPA_CONFIG = {
     window.addEventListener('pagehide', adelantarAutoguardado);
   }
 
+  /* ---------------- versión nueva publicada ---------------- */
+  // Quien deja Pdflash abierto días enteros seguía con la versión del día en
+  // que lo abrió, y no se enteraba de los cambios. Cada tanto se mira la marca
+  // de versión publicada (la «?v=» de index.html): si hay una más nueva y no
+  // hay nada en la mesa, se recarga sola; si hay trabajo abierto no se toca
+  // nada: lo avisa con un botón para recargar cuando convenga.
+  // Grapa.html, el archivo suelto, no puede cambiarse a sí mismo: avisa que
+  // hay una versión nueva y ofrece abrir la de la web.
+  const WEB_PUBLICADA = 'https://renzomoran9.github.io/GRAPA/';
+  const MARCA_VERSION = /assets\/app\.js\?v=([\w.-]+)/;
+  G.versionMirarCada = 15 * 60 * 1000;   // las pruebas lo bajan
+
+  function versionPropia() {
+    if (window.PDFLASH_VERSION) return window.PDFLASH_VERSION;   // Grapa.html la lleva escrita
+    const s = document.querySelector('script[src*="assets/app.js?v="]');
+    const m = s && MARCA_VERSION.exec(s.getAttribute('src'));
+    return m ? m[1] : '';
+  }
+  /** Sin hojas en ningún tablero, sin cuadros abiertos y sin nada cargando. */
+  function nadaAbierto() {
+    if (tableros.some((t) => datosDe(t).paginas.length)) return false;
+    if (document.querySelector('.modal:not([hidden])')) return false;
+    const carga = $('#cargando');
+    return !carga || carga.hidden;
+  }
+  function vigilarVersion() {
+    const propia = versionPropia();
+    if (!propia || !window.fetch) return;
+    const suelto = !/^https?:$/.test(location.protocol);
+    const url = suelto ? WEB_PUBLICADA + 'index.html' : new URL('index.html', location.href).href;
+    let ultima = 0;
+    let avisada = '';
+    let reloj = null;
+
+    async function mirar() {
+      ultima = Date.now();
+      let nueva = '';
+      try {
+        const r = await fetch(url, { cache: 'no-store' });
+        if (!r.ok) return;
+        const m = MARCA_VERSION.exec(await r.text());
+        nueva = m ? m[1] : '';
+      } catch (e) { return; }   // sin internet: se mira la próxima vez
+      // las marcas son fechas (20261212a): la más nueva es la mayor
+      if (!nueva || nueva <= propia || nueva === avisada) return;
+      if (!suelto && nadaAbierto()) {
+        // Una sola vez por versión: si el navegador insistiera en servir la
+        // página vieja, se avisa en vez de recargar en bucle.
+        let intentada = '';
+        try { intentada = sessionStorage.getItem('pdflash-recarga') || ''; } catch (e) {}
+        if (intentada !== nueva) {
+          try { sessionStorage.setItem('pdflash-recarga', nueva); } catch (e) {}
+          location.reload();
+          return;
+        }
+      }
+      avisada = nueva;
+      if (suelto) {
+        G.aviso('Este archivo es una versión anterior de Pdflash. La nueva ya está en la web.', '',
+          { texto: 'Abrir la versión web', fn: () => window.open(WEB_PUBLICADA, '_blank', 'noopener') }, { fijo: true });
+      } else {
+        G.aviso('Hay una versión nueva de Pdflash. Guarda tu trabajo y recarga la página para usarla.', '',
+          { texto: 'Recargar ahora', fn: () => location.reload() }, { fijo: true });
+      }
+    }
+    function programar() {
+      clearTimeout(reloj);
+      reloj = setTimeout(async () => { await mirar(); programar(); }, G.versionMirarCada);
+    }
+    // al volver a la pestaña después de un rato, se mira enseguida
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && Date.now() - ultima > 5 * 60 * 1000) { mirar(); programar(); }
+    });
+    setTimeout(mirar, 20000);   // después del arranque, sin competir con él
+    programar();
+    G.mirarVersion = mirar;     // las pruebas no esperan los 20 s
+  }
+
   E.firmas = G.almacen.leer();
   if (E.firmas.length) E.firmaActiva = E.firmas[0].id;
   tableroActivo = crearTablero();       // el primero es lo que ya hay en pantalla
@@ -21847,6 +21946,7 @@ window.GRAPA_CONFIG = {
   pintar();
   pintarTableros();
   G.prepararMotor();
+  vigilarVersion();
 
   // lo que necesita la base de datos se resuelve aparte, sin frenar el arranque
   (async () => {
