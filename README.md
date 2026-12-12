@@ -15,11 +15,17 @@ una sola pantalla.
 ## Tres formas de usarla
 
 **1. Desde el navegador.** Abre https://renzomoran9.github.io/GRAPA/ — siempre
-la última versión, sin instalar nada.
+la última versión, sin instalar nada. Aunque la pestaña quede abierta días
+enteros, Pdflash mira cada 15 minutos (y al volver a la pestaña) si se publicó
+una versión nueva: si no hay nada abierto, se recarga sola; si hay trabajo en
+la mesa, lo avisa con un botón **Recargar ahora** y no toca nada.
 
 **2. Un solo archivo, sin internet.** Descarga [`Grapa.html`](Grapa.html)
 (botón *Download raw file*) y dale doble clic. Lleva todo dentro: funciona sin
-conexión y se puede repartir por USB, correo o una carpeta compartida.
+conexión y se puede repartir por USB, correo o una carpeta compartida. Ojo:
+un archivo no se actualiza solo. Si hay internet, avisa cuando en la web hay una
+versión más nueva y ofrece abrirla; para recibir los cambios sin hacer nada,
+mejor usar el enlace de arriba.
 
 **3. Con servidor local**, si prefieres servirla en la red interna:
 
@@ -938,6 +944,12 @@ el archivo único después de tocar el código:
 ```bash
 node construir.mjs
 ```
+
+**Al publicar un cambio, sube la marca de versión** (`?v=20261212a` en
+`index.html`, la misma en todas las líneas) y vuelve a armar `Grapa.html`. Esa
+marca hace que el navegador baje los archivos nuevos, y es la que mira Pdflash
+para saber que hay una versión nueva y recargarse o avisar. Son fechas con una
+letra (`AAAAMMDD` + `a`, `b`…): la más nueva tiene que ser la mayor.
 
 ### Pruebas
 

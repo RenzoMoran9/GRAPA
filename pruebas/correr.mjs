@@ -1840,6 +1840,51 @@ const PRUEBAS = {
     afirmar(await page.isVisible('#fichaNombre') && await page.inputValue('.fn-nombre') === largo, 'también desde la lista de documentos');
   },
 
+  async 'versión nueva: sin nada abierto se recarga sola, una vez; con trabajo, avisa y no toca nada'({ page }) {
+    // la web publica una marca más nueva que la de esta página
+    await page.route('**/index.html', async (route) => {
+      const r = await route.fetch();
+      route.fulfill({ response: r, body: (await r.text()).replace(/\?v=[\w.-]+/g, '?v=20991231z') });
+    });
+    await page.evaluate(() => { window.antesDeRecargar = 1; });
+    await Promise.all([page.waitForEvent('load'), page.evaluate(() => window.Grapa.mirarVersion())]);
+    await page.waitForFunction(() => window.Grapa && window.Grapa.pintar && window.Grapa.mirarVersion);
+    afirmar(await page.evaluate(() => !window.antesDeRecargar), 'con el taller vacío se recargó sola');
+    // si tras recargar sigue viéndose la vieja, no recarga en bucle: avisa
+    await page.evaluate(() => { window.antesDeRecargar = 1; return window.Grapa.mirarVersion(); });
+    await page.waitForSelector('.aviso.fijo');
+    afirmar(await page.evaluate(() => window.antesDeRecargar === 1), 'la segunda vez no recarga');
+
+    // otra ventana, con hojas en la mesa: solo avisa, con su botón, y no se va sola
+    const otra = await page.context().newPage();
+    await otra.route('**/index.html', async (route) => {
+      const r = await route.fetch();
+      route.fulfill({ response: r, body: (await r.text()).replace(/\?v=[\w.-]+/g, '?v=20991231z') });
+    });
+    await otra.goto(page.url());
+    await otra.waitForFunction(() => window.Grapa && window.Grapa.mirarVersion);
+    await abrir(otra, ['Expediente', 2]);
+    await otra.evaluate(() => { window.antesDeRecargar = 1; return window.Grapa.mirarVersion(); });
+    await otra.waitForSelector('.aviso.fijo .aviso-accion');
+    afirmar(await otra.textContent('.aviso.fijo .aviso-accion') === 'Recargar ahora', 'ofrece recargar');
+    await otra.waitForTimeout(500);
+    afirmar(await otra.evaluate(() => window.antesDeRecargar === 1), 'con trabajo abierto no recarga');
+    afirmar(await otra.$$eval('#rejilla .pag', (x) => x.length) === 2, 'las hojas siguen ahí');
+    // la misma versión no se avisa dos veces, y la × lo cierra
+    await otra.evaluate(() => window.Grapa.mirarVersion());
+    afirmar(await otra.$$eval('.aviso.fijo', (x) => x.length) === 1, 'un solo aviso por versión');
+    await otra.click('.aviso.fijo .aviso-cerrar');
+    await otra.waitForFunction(() => !document.querySelector('.aviso.fijo'));
+    await otra.close();
+  },
+
+  async 'versión nueva: si la publicada es la misma, no pasa nada'({ page }) {
+    await page.evaluate(() => { window.antesDeRecargar = 1; return window.Grapa.mirarVersion(); });
+    await page.waitForTimeout(300);
+    afirmar(await page.evaluate(() => window.antesDeRecargar === 1), 'no recargó');
+    afirmar(!(await page.$('.aviso.fijo')), 'sin aviso');
+  },
+
   async 'modo enfocado: el recorrido guiado señala dónde quedó cada cosa'({ page }) {
     await conEnfocadoDeEntrada(page);
     await page.evaluate(() => window.Grapa.guia.empezar());
