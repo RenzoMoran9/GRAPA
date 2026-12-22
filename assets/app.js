@@ -1822,6 +1822,71 @@
     }
   }
 
+  /* ---------- lo que llega de Google Drive (drive.js) ---------- */
+  /** Los archivos de Drive que ya tienen alguna hoja en el tablero que se ve. */
+  G.deDriveEnTablero = () => new Set(E.paginas.map((p) => p.drive).filter(Boolean));
+
+  /** Deja a la vista un tablero en blanco. false si la persona se echó atrás. */
+  G.tableroEnBlanco = async () => { await nuevoTablero(); return !E.paginas.length; };
+
+  /**
+   * Pone en el tablero varios paquetes de una vez, ya con su nombre:
+   * [{carpeta, nombre, archivos: [{id, file}]}]. Entran encima de lo que hay,
+   * en ese orden. Si el paquete de esa carpeta ya está (llegó un documento
+   * más del mismo postor), lo nuevo va al final de ese paquete. Todo es un
+   * solo paso de Ctrl+Z.
+   */
+  G.traerPaquetes = async function (expediente, lotes) {
+    const errores = [];
+    const listos = [];
+    let documentos = 0, hojas = 0;
+    await G.prepararMotor();
+    for (const lote of lotes) {
+      const paginas = [];
+      for (const a of lote.archivos) {
+        const r = await G.cargarArchivos([a.file], (t) => G.progreso(t));
+        r.errores.forEach((e) => errores.push(`${e} (${lote.nombre})`));
+        if (!r.paginas.length) continue;
+        // cada hoja recuerda su archivo de Drive: así se sabe cuáles ya están
+        r.paginas.forEach((p) => { p.drive = a.id; });
+        r.fuentes.forEach((f) => E.fuentes.set(f.id, f));
+        paginas.push(...r.paginas);
+        documentos++;
+      }
+      if (paginas.length) { listos.push({ lote, paginas }); hojas += paginas.length; }
+    }
+    if (listos.length) {
+      marcar();
+      const habia = E.paginas.length > 0;
+      if (!habia) tableroActivo.aparcado = null;
+      tareaPedida = null;
+      const nuevas = [];
+      listos.forEach(({ lote, paginas }) => {
+        let paq = Array.from(E.paquetes.values()).find((q) => q.deDrive && q.deDrive.carpeta === lote.carpeta
+          && E.paginas.some((p) => p.paqueteId === q.id));
+        if (paq) {
+          const suyas = E.paginas.filter((p) => p.paqueteId === paq.id);
+          E.paginas.splice(E.paginas.indexOf(suyas[suyas.length - 1]) + 1, 0, ...paginas);
+        } else {
+          paq = nuevoPaquete(lote.nombre);
+          paq.deDrive = { carpeta: lote.carpeta, expediente: expediente.nombre };
+          nuevas.push(...paginas);
+        }
+        paginas.forEach((p) => { p.paqueteId = paq.id; });
+      });
+      E.paginas.unshift(...nuevas);
+      E.seleccion = habia ? new Set(listos.flatMap((x) => x.paginas.map((p) => p.uid))) : new Set();
+      paqueteAbierto = null;
+      if (paquetesEnOrden().length > 1) vista = 'paquetes';
+      pintar();
+      if (lotes.some((l) => l.archivos.some((a) => G.esOffice(a.file)))) {
+        G.aviso('Hay Word/Excel convertidos a PDF. Revisa cómo quedaron: el reparto de '
+          + 'líneas y hojas puede moverse un poco respecto a Office.', '');
+      }
+    }
+    return { documentos, hojas, paquetes: listos.length, errores };
+  };
+
   function conectarSoltar(zona, resaltado, conPosicion) {
     ['dragenter', 'dragover'].forEach((t) => zona.addEventListener(t, (ev) => {
       if (esArrastreDeHoja(ev)) return;
@@ -2994,6 +3059,9 @@
     const base = paginas[paginas.length - 1];
     if (!base) return '';
     const paq = paquetes && paquetes.get(base.paqueteId);
+    // lo traído de Drive se llama como su expediente («EXP 901 - …»), no como
+    // el postor que haya quedado abajo
+    if (paq && paq.deDrive && paq.deDrive.expediente) return paq.deDrive.expediente;
     if (paq && paq.nombre) return paq.nombre;
     const f = E.fuentes.get(base.fuenteId);
     return f ? f.nombre : '';
@@ -9264,7 +9332,7 @@
         const m = MARCA_VERSION.exec(await r.text());
         nueva = m ? m[1] : '';
       } catch (e) { return; }   // sin internet: se mira la próxima vez
-      // las marcas son fechas (20261212a): la más nueva es la mayor
+      // las marcas son fechas (20261222a): la más nueva es la mayor
       if (!nueva || nueva <= propia || nueva === avisada) return;
       if (!suelto && nadaAbierto()) {
         // Una sola vez por versión: si el navegador insistiera en servir la

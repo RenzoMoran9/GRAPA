@@ -2090,6 +2090,53 @@ body.enfocado.fijo-riel.cajon-abierto:not(.cajon-fijo) .enf-cajon-botones{top:ca
 .doc-nombre[role="button"]:hover{text-decoration:underline;text-decoration-color:var(--texto-3);text-underline-offset:3px}
 .doc-nombre[role="button"]:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
 
+/* ---------- traer de Google Drive ---------- */
+.drive-caja{height:min(720px,92vh)}
+.drive-cab-botones{display:flex;align-items:center;gap:4px;min-width:0}
+#driveCarpeta{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drive-cuerpo{flex:1;min-height:0;padding:0;gap:0}
+.drive-mensaje{margin:auto;padding:24px;width:min(460px,100%);display:flex;flex-direction:column;gap:12px;text-align:center}
+.drive-mensaje strong{font-size:15px}
+.drive-mensaje p{margin:0;color:var(--texto-2);line-height:1.5;white-space:pre-line}
+.drive-mensaje .fila-botones{justify-content:center}
+.drive-campo{width:100%;padding:7px 10px;border:1px solid var(--borde);border-radius:var(--radio-s);background:var(--fondo);color:var(--texto)}
+.drive-campo:focus{outline:2px solid var(--acento);outline-offset:-1px}
+.drive-dos{flex:1;min-height:0;display:grid;grid-template-columns:minmax(220px,340px) minmax(0,1fr)}
+.drive-exps{display:flex;flex-direction:column;gap:8px;padding:12px;border-right:1px solid var(--borde-suave);min-height:0}
+.drive-lista{overflow:auto;display:flex;flex-direction:column;gap:2px;min-height:0}
+.drive-exp{text-align:left;padding:8px 10px;border:0;border-radius:var(--radio-s);background:none;cursor:pointer;line-height:1.35;flex:none}
+.drive-exp:hover{background:var(--fondo-3)}
+.drive-exp.activo{background:var(--acento-tenue);color:var(--acento);font-weight:600}
+.drive-docs{overflow:auto;padding:12px 16px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.drive-vacio{margin:auto;color:var(--texto-3);text-align:center}
+.drive-docs-cab{display:flex;align-items:center;gap:4px}
+.drive-docs-cab strong{flex:1;min-width:0;font-size:14px}
+.drive-paq{border:1px solid var(--borde-suave);border-radius:var(--radio);overflow:hidden;flex:none}
+.drive-paq > .nota{padding:8px 12px}
+.drive-paq-cab{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--fondo-3);cursor:pointer}
+.drive-paq-cab .ico{color:var(--acento);flex:none}
+.drive-paq-cab strong{flex:1;min-width:0;overflow-wrap:anywhere}
+.drive-paq-cuenta,.drive-doc-peso{font-size:12px;color:var(--texto-3);white-space:nowrap}
+.drive-doc{display:flex;align-items:center;gap:10px;padding:0 12px}
+.drive-doc:hover{background:var(--fondo-3)}
+.drive-doc label{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:6px 0;cursor:pointer}
+.drive-doc-nombre{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drive-doc.no label{cursor:default}
+.drive-doc.no .drive-doc-nombre{color:var(--texto-3)}
+.drive-marca{flex:none;font-size:11.5px;color:var(--aviso)}
+.drive-marca.ya{color:var(--verde)}
+.drive-ver{font-size:12px;color:var(--azul)}
+.drive-caja input[type=checkbox]{accent-color:var(--acento);flex:none;margin:0}
+.drive-pie{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--borde-suave)}
+#driveResumen{flex:1;min-width:0;color:var(--texto-2)}
+@media (max-width:720px){
+  .drive-dos{grid-template-columns:1fr;grid-template-rows:minmax(120px,34%) minmax(0,1fr)}
+  .drive-exps{border-right:0;border-bottom:1px solid var(--borde-suave)}
+  .drive-pie{flex-wrap:wrap}
+  .drive-caja .modal-cabecera{flex-wrap:wrap;gap:4px}
+  #driveResumen{flex-basis:100%}
+}
+
 /* la envoltura del visor limita las imágenes; los sellos se miden solos */
 .sello-mini{max-width:none}
 
@@ -2118,6 +2165,7 @@ body.enfocado.fijo-riel.cajon-abierto:not(.cajon-fijo) .enf-cajon-botones{top:ca
   <g id="i-ayuda"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.3a3 3 0 0 1 5.7 1c0 2-2.9 2.7-2.9 4"/><path d="M12 17.6h.01"/></g>
   <g id="i-nuevo"><path d="M14 3H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7z"/><path d="M14 3v4h4"/><path d="M12 11v6"/><path d="M9 14h6"/></g>
   <g id="i-abrir"><path d="M4 20a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4.5l2 3H18a2 2 0 0 1 2 2v1"/><path d="m3.4 20 2.3-7.2a1 1 0 0 1 1-.8H22l-2.3 7.2a1 1 0 0 1-1 .8Z"/></g>
+  <g id="i-drive"><path d="M8.5 3.5h7l6 10.5h-7z"/><path d="M8.5 3.5 2.5 14 6 20.5 12 10"/><path d="M6 20.5h12l3.5-6.5H9.7"/></g>
   <g id="i-externo"><path d="M15 3h6v6"/><path d="M10.5 13.5 21 3"/><path d="M18 13.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5.5"/></g>
   <g id="i-imprimir"><path d="M6.5 9V3.5h11V9"/><path d="M6.5 17.5h-2a1.5 1.5 0 0 1-1.5-1.5v-5.5A1.5 1.5 0 0 1 4.5 9h15a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 1-1.5 1.5h-2"/><path d="M6.5 14h11v6.5h-11z"/></g>
   <g id="i-guardar"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M3.5 17v2a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-2"/></g>
@@ -2172,6 +2220,7 @@ body.enfocado.fijo-riel.cajon-abierto:not(.cajon-fijo) .enf-cajon-botones{top:ca
       <button class="menu-boton" type="button" aria-haspopup="true" aria-expanded="false">Archivo</button>
       <div class="menu-lista" role="menu" hidden>
         <button class="menu-item" role="menuitem" data-clic="#btnAbrir"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-abrir"/></svg> Abrir archivos<kbd>Ctrl+O</kbd></button>
+        <button class="menu-item" role="menuitem" id="btnDrive" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-drive"/></svg> Traer de Google Drive</button>
         <button class="menu-item" role="menuitem" id="btnNuevo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-nuevo"/></svg> <span id="txtNuevo">Nuevo tablero</span></button>
         <span class="menu-sep" role="separator"></span>
         <button class="menu-item" role="menuitem" data-clic="#btnGuardarExp"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-exped"/></svg> Guardar expediente<kbd>Ctrl+Mayús+S</kbd></button>
@@ -2229,6 +2278,7 @@ body.enfocado.fijo-riel.cajon-abierto:not(.cajon-fijo) .enf-cajon-botones{top:ca
     <button class="btn btn-fantasma" id="btnAyuda" title="Ayuda y atajos" aria-label="Ayuda y atajos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ayuda"/></svg></button>
     <span class="separador-vertical"></span>
     <button class="btn btn-secundario" id="btnAbrir" title="Abrir archivos (Ctrl+O)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-abrir"/></svg> Abrir</button>
+    <button class="btn btn-secundario" id="btnDriveBarra" title="Trae cotizaciones de Google Drive, un paquete por empresa" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-drive"/></svg> Drive</button>
     <button class="btn btn-secundario solo-en-menu" id="btnEditarTexto" title="Abre la hoja en grande para corregir su texto o escribir encima"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-texto"/></svg> Editar texto</button>
     <button class="btn btn-secundario" id="btnImprimir" title="Imprime las hojas marcadas, o todas las que estás viendo si no hay ninguna marcada (Ctrl+P)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-imprimir"/></svg> Imprimir</button>
     <button class="btn btn-secundario" id="btnGuardarExp" title="Guarda este expediente para retomarlo otro día (Ctrl+Mayús+S). Se queda en este navegador."><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-exped"/></svg> Guardar</button>
@@ -2591,6 +2641,7 @@ body.enfocado.fijo-riel.cajon-abierto:not(.cajon-fijo) .enf-cajon-botones{top:ca
         </div>
         <div class="vacio-botones">
           <button class="btn btn-primario btn-grande" id="btnAbrir2"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-abrir"/></svg> Solo abrir archivos</button>
+          <button class="btn btn-secundario btn-grande" id="btnDriveInicio" type="button" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-drive"/></svg> Traer de Google Drive</button>
           <button class="btn btn-secundario btn-grande" id="btnEjemplo" type="button">Probar con un ejemplo</button>
         </div>
         <button class="vacio-guia" id="btnGuiaVacio" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-diana"/></svg> ¿Primera vez? Mira el recorrido guiado (1 min)</button>
@@ -2922,6 +2973,26 @@ body.enfocado.fijo-riel.cajon-abierto:not(.cajon-fijo) .enf-cajon-botones{top:ca
   </div>
 </div>
 
+<!-- ============ GOOGLE DRIVE (assets/drive.js) ============ -->
+<div class="modal" id="modalDrive" hidden>
+  <div class="modal-caja modal-ancha drive-caja">
+    <header class="modal-cabecera">
+      <h3>Traer de Google Drive</h3>
+      <div class="drive-cab-botones">
+        <button class="btn btn-mini" id="driveCarpeta" type="button" title="Carpeta de los expedientes. Clic para elegir otra" hidden></button>
+        <button class="btn btn-mini" id="driveCuenta" type="button" hidden>Cambiar de cuenta</button>
+        <button class="btn btn-fantasma cerrar" data-cerrar aria-label="Cerrar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+      </div>
+    </header>
+    <div class="modal-cuerpo drive-cuerpo" id="driveCuerpo"></div>
+    <footer class="drive-pie" id="drivePie" hidden>
+      <span id="driveResumen" aria-live="polite"></span>
+      <button class="btn btn-suave" id="driveNuevo" type="button">Traer a un tablero nuevo</button>
+      <button class="btn btn-primario" id="driveAqui" type="button">Traer al tablero</button>
+    </footer>
+  </div>
+</div>
+
 <div class="modal" id="modalConfirmar" hidden>
   <div class="modal-caja modal-angosta">
     <header class="modal-cabecera">
@@ -3016,7 +3087,7 @@ body.enfocado.fijo-riel.cajon-abierto:not(.cajon-fijo) .enf-cajon-botones{top:ca
 <div class="avisos" id="avisos"></div>
 <div class="cargando" id="cargando" hidden><div class="giro"></div><span id="cargandoTexto">Procesando…</span><button class="btn cargando-cancelar" id="cargandoCancelar" type="button" hidden>Cancelar</button></div>
 
-<script>window.PDFLASH_VERSION = '20261212a';</script>
+<script>window.PDFLASH_VERSION = '20261222a';</script>
 
 <!-- lib/pdf-lib.min.js -->
 <script>
@@ -3238,6 +3309,14 @@ window.GRAPA_CONFIG = {
   // Días que se puede seguir trabajando sin internet con los últimos
   // permisos comprobados. Pasado ese plazo, pide conectarse.
   diasSinConexion: 7,
+
+  // ---- Google Drive (assets/drive.js) ----
+  // ID de cliente OAuth, de Google Cloud ▸ Credenciales (termina en
+  // .apps.googleusercontent.com). Es público, puede ir en la página; el
+  // «secreto del cliente» NO hace falta y no va aquí. Vacío = sin Drive.
+  googleClientId: '336672885067-ki4qa38ao3ee94td3jajik4aunge9q5l.apps.googleusercontent.com',
+  // Cómo se llama en Drive la carpeta que tiene dentro los expedientes.
+  driveCarpeta: 'COTIZACIONES',
 };
 
 </script>
@@ -3273,6 +3352,8 @@ window.GRAPA_CONFIG = {
      «botones», los que las abren desde la barra, los menús o la barra de
      selección. Lo que no esté aquí lo tiene siempre todo el mundo. */
   const FUNCIONES = [
+    // solo si Drive está configurado: si no, sería un interruptor de nada
+    ...(CFG.googleClientId ? [{ id: 'drive', grupo: 'Entrada', nombre: 'Traer de Google Drive', desc: 'Elegir cotizaciones de una carpeta de Drive y traerlas por paquetes. Cada quien entra con su cuenta de Google.', botones: ['#btnDrive', '#btnDriveBarra', '#btnDriveInicio'] }] : []),
     { id: 'expedientes', grupo: 'Entrada', nombre: 'Expedientes guardados', desc: 'Guardar un expediente para retomarlo y abrir los guardados.', secciones: ['guardados'], botones: ['#btnGuardarExp'] },
     { id: 'buscar', grupo: 'Trabajo', nombre: 'Buscar en el expediente', desc: 'Buscar palabras en todas las hojas (Ctrl+F) y leer escaneos.', secciones: ['buscar'], botones: ['#btnBuscarBarra'] },
     { id: 'revisar', grupo: 'Trabajo', nombre: 'Revisar y ubicar formatos', desc: 'Hojas en blanco o torcidas, Formatos 1 y 5, cotizaciones.', secciones: ['revisar'] },
@@ -14462,6 +14543,71 @@ window.GRAPA_CONFIG = {
     }
   }
 
+  /* ---------- lo que llega de Google Drive (drive.js) ---------- */
+  /** Los archivos de Drive que ya tienen alguna hoja en el tablero que se ve. */
+  G.deDriveEnTablero = () => new Set(E.paginas.map((p) => p.drive).filter(Boolean));
+
+  /** Deja a la vista un tablero en blanco. false si la persona se echó atrás. */
+  G.tableroEnBlanco = async () => { await nuevoTablero(); return !E.paginas.length; };
+
+  /**
+   * Pone en el tablero varios paquetes de una vez, ya con su nombre:
+   * [{carpeta, nombre, archivos: [{id, file}]}]. Entran encima de lo que hay,
+   * en ese orden. Si el paquete de esa carpeta ya está (llegó un documento
+   * más del mismo postor), lo nuevo va al final de ese paquete. Todo es un
+   * solo paso de Ctrl+Z.
+   */
+  G.traerPaquetes = async function (expediente, lotes) {
+    const errores = [];
+    const listos = [];
+    let documentos = 0, hojas = 0;
+    await G.prepararMotor();
+    for (const lote of lotes) {
+      const paginas = [];
+      for (const a of lote.archivos) {
+        const r = await G.cargarArchivos([a.file], (t) => G.progreso(t));
+        r.errores.forEach((e) => errores.push(`${e} (${lote.nombre})`));
+        if (!r.paginas.length) continue;
+        // cada hoja recuerda su archivo de Drive: así se sabe cuáles ya están
+        r.paginas.forEach((p) => { p.drive = a.id; });
+        r.fuentes.forEach((f) => E.fuentes.set(f.id, f));
+        paginas.push(...r.paginas);
+        documentos++;
+      }
+      if (paginas.length) { listos.push({ lote, paginas }); hojas += paginas.length; }
+    }
+    if (listos.length) {
+      marcar();
+      const habia = E.paginas.length > 0;
+      if (!habia) tableroActivo.aparcado = null;
+      tareaPedida = null;
+      const nuevas = [];
+      listos.forEach(({ lote, paginas }) => {
+        let paq = Array.from(E.paquetes.values()).find((q) => q.deDrive && q.deDrive.carpeta === lote.carpeta
+          && E.paginas.some((p) => p.paqueteId === q.id));
+        if (paq) {
+          const suyas = E.paginas.filter((p) => p.paqueteId === paq.id);
+          E.paginas.splice(E.paginas.indexOf(suyas[suyas.length - 1]) + 1, 0, ...paginas);
+        } else {
+          paq = nuevoPaquete(lote.nombre);
+          paq.deDrive = { carpeta: lote.carpeta, expediente: expediente.nombre };
+          nuevas.push(...paginas);
+        }
+        paginas.forEach((p) => { p.paqueteId = paq.id; });
+      });
+      E.paginas.unshift(...nuevas);
+      E.seleccion = habia ? new Set(listos.flatMap((x) => x.paginas.map((p) => p.uid))) : new Set();
+      paqueteAbierto = null;
+      if (paquetesEnOrden().length > 1) vista = 'paquetes';
+      pintar();
+      if (lotes.some((l) => l.archivos.some((a) => G.esOffice(a.file)))) {
+        G.aviso('Hay Word/Excel convertidos a PDF. Revisa cómo quedaron: el reparto de '
+          + 'líneas y hojas puede moverse un poco respecto a Office.', '');
+      }
+    }
+    return { documentos, hojas, paquetes: listos.length, errores };
+  };
+
   function conectarSoltar(zona, resaltado, conPosicion) {
     ['dragenter', 'dragover'].forEach((t) => zona.addEventListener(t, (ev) => {
       if (esArrastreDeHoja(ev)) return;
@@ -15634,6 +15780,9 @@ window.GRAPA_CONFIG = {
     const base = paginas[paginas.length - 1];
     if (!base) return '';
     const paq = paquetes && paquetes.get(base.paqueteId);
+    // lo traído de Drive se llama como su expediente («EXP 901 - …»), no como
+    // el postor que haya quedado abajo
+    if (paq && paq.deDrive && paq.deDrive.expediente) return paq.deDrive.expediente;
     if (paq && paq.nombre) return paq.nombre;
     const f = E.fuentes.get(base.fuenteId);
     return f ? f.nombre : '';
@@ -21904,7 +22053,7 @@ window.GRAPA_CONFIG = {
         const m = MARCA_VERSION.exec(await r.text());
         nueva = m ? m[1] : '';
       } catch (e) { return; }   // sin internet: se mira la próxima vez
-      // las marcas son fechas (20261212a): la más nueva es la mayor
+      // las marcas son fechas (20261222a): la más nueva es la mayor
       if (!nueva || nueva <= propia || nueva === avisada) return;
       if (!suelto && nadaAbierto()) {
         // Una sola vez por versión: si el navegador insistiera en servir la
@@ -21955,6 +22104,598 @@ window.GRAPA_CONFIG = {
     await pintarGuardados();
     await comprobarAutoguardado();
   })();
+})();
+
+</script>
+
+<!-- assets/drive.js -->
+<script>
+/* ===========================================================
+   Pdflash · traer cotizaciones de Google Drive
+
+   Lee una carpeta de Drive ordenada así:
+
+     COTIZACIONES
+       EXP 901 - CINTA DE PRUEBA      ← un expediente
+         EETT                        ← cada subcarpeta, un paquete
+         ZETA MEDICA S.A.C.
+         …
+
+   Se elige el expediente, se marcan los documentos y entran al tablero
+   ya repartidos: un paquete por subcarpeta, con su nombre.
+
+   Solo lee: el permiso que pide (drive.readonly) no deja cambiar, borrar
+   ni subir nada. La lista y los archivos van directo de Google a este
+   navegador, sin pasar por ningún servidor de Pdflash, y el pase de Google
+   (dura una hora) vive en la memoria de la pestaña: no se guarda.
+
+   Hace falta un «ID de cliente» de Google en assets/config.js. Sin él, los
+   botones de Drive no aparecen y todo sigue como siempre.
+   =========================================================== */
+(function () {
+  'use strict';
+  const G = window.Grapa;
+  const CFG = window.GRAPA_CONFIG || {};
+  const CLIENTE = String(CFG.googleClientId || '').trim();
+  const CARPETA_BASE = String(CFG.driveCarpeta || 'COTIZACIONES').trim();
+  if (!CLIENTE) return;
+
+  const PERMISO = 'https://www.googleapis.com/auth/drive.readonly';
+  const API = 'https://www.googleapis.com/drive/v3/files';
+  const T_CARPETA = 'application/vnd.google-apps.folder';
+  const T_ATAJO = 'application/vnd.google-apps.shortcut';
+  // lo que es de Google (no un archivo) se pide ya convertido en PDF
+  const DE_GOOGLE = /^application\/vnd\.google-apps\.(document|spreadsheet|presentation|drawing)$/;
+  const NIVELES = 6;        // subcarpetas dentro de subcarpetas que se recorren
+  const A_LA_VEZ = 4;       // descargas en paralelo
+  const CLAVE_CARPETA = 'grapa.drive.carpeta' + (G.sufijoDatos || '');
+
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  function el(etiqueta, clase, texto) {
+    const n = document.createElement(etiqueta);
+    if (clase) n.className = clase;
+    if (texto != null) n.textContent = texto;
+    return n;
+  }
+  const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true, sensitivity: 'base' });
+  const sinTildes = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function peso(b) {
+    if (!b) return '';
+    return b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB';
+  }
+
+  class ErrorDrive extends Error {
+    constructor(msg, conectar) { super(msg); this.conectar = !!conectar; }
+  }
+
+  /* ---------------- entrar con Google ---------------- */
+  let pase = null;          // { token, vence }
+  let guion = null;         // la carga del programa de acceso de Google
+
+  function cargarGoogle() {
+    if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+    if (!guion) {
+      guion = new Promise((bien, mal) => {
+        const s = document.createElement('script');
+        s.src = 'https://accounts.google.com/gsi/client';
+        s.async = true;
+        s.onload = () => bien();
+        s.onerror = () => { guion = null; s.remove(); mal(new ErrorDrive('No se pudo llegar a Google. Revisa tu conexión a internet y vuelve a intentar.', true)); };
+        document.head.appendChild(s);
+      });
+    }
+    return guion;
+  }
+
+  const conectado = () => !!pase && Date.now() < pase.vence;
+
+  /** Abre la ventanita de Google. Tiene que venir de un clic, o el navegador la bloquea. */
+  async function conectar(otraCuenta) {
+    await cargarGoogle();
+    pase = await new Promise((bien, mal) => {
+      const cliente = google.accounts.oauth2.initTokenClient({
+        client_id: CLIENTE,
+        scope: PERMISO,
+        callback: (r) => {
+          if (r.error) {
+            mal(new ErrorDrive(r.error === 'access_denied'
+              ? 'Google no dio el permiso. Si tu correo no está en la lista de usuarios autorizados, pídele al administrador que lo agregue.'
+              : 'Google no dejó entrar: ' + (r.error_description || r.error), true));
+          } else if (!google.accounts.oauth2.hasGrantedAllScopes(r, PERMISO)) {
+            mal(new ErrorDrive('Falta el permiso para ver tus archivos: al conectar, deja marcada la casilla de Google Drive.', true));
+          } else {
+            // un minuto de margen: que no venza a media descarga recién empezada
+            bien({ token: r.access_token, vence: Date.now() + (Number(r.expires_in || 3600) - 60) * 1000 });
+          }
+        },
+        error_callback: (e) => mal(new ErrorDrive(e && e.type === 'popup_failed_to_open'
+          ? 'El navegador bloqueó la ventana de Google. Permite las ventanas emergentes de esta página y vuelve a intentar.'
+          : 'Se cerró la ventana de Google sin terminar de conectar.', true)),
+      });
+      cliente.requestAccessToken({ prompt: otraCuenta ? 'select_account' : '' });
+    });
+  }
+
+  /* ---------------- conversación con Drive ---------------- */
+  const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function pedir(url, senal) {
+    for (let intento = 0; ; intento++) {
+      if (!pase) throw new ErrorDrive('Conéctate con Google para seguir.', true);
+      let r;
+      try {
+        r = await fetch(url, { headers: { Authorization: 'Bearer ' + pase.token }, signal: senal });
+      } catch (e) {
+        if (e.name === 'AbortError') throw e;
+        if (intento < 1) { await esperar(600); continue; }
+        throw new ErrorDrive('se cortó la conexión con Drive');
+      }
+      if (r.ok) return r;
+      if (r.status === 401) { pase = null; throw new ErrorDrive('La conexión con Google venció. Vuelve a conectar.', true); }
+      let motivo = '';
+      try { const j = await r.json(); motivo = ((j.error.errors || [])[0] || {}).reason || j.error.status || ''; } catch (e) { /* sin detalle */ }
+      if ((r.status === 429 || r.status >= 500 || /rateLimit/i.test(motivo)) && intento < 2) { await esperar(900 * (intento + 1)); continue; }
+      if (/accessNotConfigured|SERVICE_DISABLED/i.test(motivo)) throw new ErrorDrive('Falta activar la «Google Drive API» en el proyecto de Google Cloud.');
+      if (/exportSizeLimit/i.test(motivo)) throw new ErrorDrive('es muy pesado para que Google lo convierta en PDF');
+      if (r.status === 404) throw new ErrorDrive('ya no está en Drive o tu cuenta no tiene acceso');
+      if (r.status === 403) throw new ErrorDrive('tu cuenta no tiene permiso para bajarlo');
+      throw new ErrorDrive(`Drive respondió con un error (${r.status})`);
+    }
+  }
+
+  async function buscar(q, orden) {
+    const todo = [];
+    let pagina = '';
+    do {
+      const p = new URLSearchParams({
+        q, pageSize: '1000', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true',
+        fields: 'nextPageToken,files(id,name,mimeType,size,createdTime,webViewLink,shortcutDetails(targetId,targetMimeType))',
+      });
+      if (orden) p.set('orderBy', orden);
+      if (pagina) p.set('pageToken', pagina);
+      const j = await (await pedir(API + '?' + p)).json();
+      (j.files || []).forEach((f) => {
+        const atajo = f.mimeType === T_ATAJO && f.shortcutDetails;
+        todo.push({
+          id: atajo ? atajo.targetId : f.id, nombre: f.name, tipo: atajo ? atajo.targetMimeType : f.mimeType,
+          peso: Number(f.size) || 0, enlace: f.webViewLink || '', creado: f.createdTime || '',
+        });
+      });
+      pagina = j.nextPageToken || '';
+    } while (pagina);
+    return todo;
+  }
+  const comilla = (s) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const hijosDe = (id) => buscar(`'${comilla(id)}' in parents and trashed = false`);
+
+  /** Todos los archivos de una carpeta, con las subcarpetas aplanadas («ruta»). */
+  async function archivosDe(id, ruta, nivel, vistas) {
+    if (nivel > NIVELES || vistas.has(id)) return [];
+    vistas.add(id);
+    const hijos = await hijosDe(id);
+    const propios = hijos.filter((h) => h.tipo !== T_CARPETA).sort(porNombre).map((h) => Object.assign(h, { ruta }));
+    const subs = hijos.filter((h) => h.tipo === T_CARPETA).sort(porNombre);
+    const dentro = await Promise.all(subs.map((s) => archivosDe(s.id, (ruta ? ruta + ' / ' : '') + s.nombre, nivel + 1, vistas)));
+    return propios.concat(...dentro);
+  }
+
+  /** Los paquetes de un expediente: uno por subcarpeta y uno por cada archivo suelto. */
+  async function paquetesDe(exp) {
+    const hijos = await hijosDe(exp.id);
+    const vistas = new Set([exp.id]);
+    const carpetas = hijos.filter((h) => h.tipo === T_CARPETA);
+    // las bases van primero: es contra lo que se compara cada oferta
+    const esBase = (c) => (/^(eett|tdr|ee\.?\s?tt|requerimiento)/i.test(c.nombre) ? 0 : 1);
+    carpetas.sort((a, b) => esBase(a) - esBase(b) || porNombre(a, b));
+    const grupos = await Promise.all(carpetas.map(async (c) => (
+      { carpeta: c.id, nombre: c.nombre, archivos: await archivosDe(c.id, '', 1, vistas) })));
+    hijos.filter((h) => h.tipo !== T_CARPETA).sort(porNombre).forEach((h) => grupos.push(
+      { carpeta: h.id, nombre: h.nombre.replace(/\.[^.]+$/, ''), suelto: true, archivos: [Object.assign(h, { ruta: '' })] }));
+    return grupos;
+  }
+
+  /** ¿Pdflash sabe abrirlo? Los de Google llegan ya en PDF. */
+  function seAbre(a) {
+    if (DE_GOOGLE.test(a.tipo)) return true;
+    const f = { name: a.nombre, type: a.tipo };
+    return G.esPdf(f) || G.esImagen(f) || G.esOffice(f);
+  }
+
+  async function bajar(a, senal) {
+    const deGoogle = DE_GOOGLE.test(a.tipo);
+    const url = API + '/' + encodeURIComponent(a.id)
+      + (deGoogle ? '/export?mimeType=application%2Fpdf' : '?alt=media&supportsAllDrives=true');
+    for (let intento = 0; ; intento++) {
+      const r = await pedir(url, senal);
+      try {
+        const datos = await r.blob();
+        return new File([datos], deGoogle ? a.nombre + '.pdf' : a.nombre, { type: deGoogle ? 'application/pdf' : a.tipo });
+      } catch (e) {
+        if (e.name === 'AbortError' || intento >= 1) throw e.name === 'AbortError' ? e : new ErrorDrive('se cortó la descarga');
+      }
+    }
+  }
+
+  /* ---------------- la ventana ---------------- */
+  const modal = $('#modalDrive');
+  const cuerpo = $('#driveCuerpo');
+  const pie = $('#drivePie');
+  let base = null;            // la carpeta que tiene los expedientes
+  let expedientes = [];
+  let abierto = null;         // el expediente que se está mirando
+  let grupos = [];
+  let marcados = new Set();   // «carpeta|archivo»
+  let turno = 0;              // lo que llega tarde de un expediente que ya no se mira, se ignora
+
+  const clave = (g, a) => g.carpeta + '|' + a.id;
+
+  function leerBase() { try { return JSON.parse(localStorage.getItem(CLAVE_CARPETA)); } catch (e) { return null; } }
+  function guardarBase(b) {
+    base = b;
+    try { if (b) localStorage.setItem(CLAVE_CARPETA, JSON.stringify(b)); else localStorage.removeItem(CLAVE_CARPETA); } catch (e) { /* solo esta vez */ }
+  }
+
+  function pintarMensaje(titulo, texto, ...botones) {
+    pie.hidden = true;
+    const caja = el('div', 'drive-mensaje');
+    if (titulo) caja.appendChild(el('strong', '', titulo));
+    if (texto) caja.appendChild(el('p', '', texto));
+    const fila = el('div', 'fila-botones');
+    botones.filter(Boolean).forEach(([t, fn, principal]) => {
+      const b = el('button', 'btn ' + (principal ? 'btn-primario' : 'btn-suave'), t);
+      b.type = 'button';
+      b.addEventListener('click', fn);
+      fila.appendChild(b);
+    });
+    if (fila.children.length) caja.appendChild(fila);
+    cuerpo.replaceChildren(caja);
+  }
+
+  function pintarError(e, reintentar) {
+    console.error(e);
+    if (e.conectar) { pintarConectar(e.message); return; }
+    pintarMensaje('No se pudo leer Drive', e.message, ['Reintentar', reintentar, true], ['Elegir otra carpeta', () => pintarElegir()]);
+  }
+
+  function pintarConectar(aviso) {
+    $('#driveCuenta').hidden = true;
+    $('#driveCarpeta').hidden = true;
+    pintarMensaje('Conecta tu Google Drive',
+      (aviso ? aviso + '\n\n' : '')
+      + 'Pdflash solo podrá ver tus archivos: no puede cambiar, borrar ni subir nada. Lo que elijas baja directo a este navegador.',
+      ['Conectar con Google', () => entrar(false), true]);
+  }
+
+  async function entrar(otraCuenta) {
+    const boton = $('.drive-mensaje .btn-primario');
+    if (boton) boton.disabled = true;
+    try {
+      await conectar(otraCuenta);
+      if (otraCuenta) guardarBase(null);
+      await verExpedientes();
+    } catch (e) { pintarError(e, verExpedientes); }
+  }
+
+  /** La lista de expedientes: las carpetas que hay dentro de la carpeta base. */
+  async function verExpedientes() {
+    const mio = ++turno;
+    abierto = null;
+    $('#driveCuenta').hidden = false;
+    pintarMensaje('', 'Leyendo tu Drive…');
+    try {
+      if (!base) base = leerBase();
+      if (!base) {
+        const hay = await buscar(`name = '${comilla(CARPETA_BASE)}' and mimeType = '${T_CARPETA}' and trashed = false`);
+        if (mio !== turno) return;
+        if (hay.length !== 1) { pintarElegir(hay); return; }
+        guardarBase({ id: hay[0].id, nombre: hay[0].nombre });
+      }
+      const lista = await buscar(`'${comilla(base.id)}' in parents and mimeType = '${T_CARPETA}' and trashed = false`, 'createdTime desc');
+      if (mio !== turno) return;
+      expedientes = lista;
+      pintarLista();
+    } catch (e) { if (mio === turno) pintarError(e, verExpedientes); }
+  }
+
+  /** Cuando no está claro cuál es la carpeta de las cotizaciones. */
+  function pintarElegir(candidatas) {
+    turno++;
+    const lista = candidatas || [];
+    pintarMensaje('¿En qué carpeta están las cotizaciones?', lista.length
+      ? `Hay ${lista.length} carpetas llamadas «${CARPETA_BASE}». Elige una, o pega el enlace de otra.`
+      : 'Abre en Drive la carpeta que tiene dentro los expedientes, copia su dirección y pégala aquí.');
+    const caja = $('.drive-mensaje', cuerpo);
+    lista.forEach((c) => {
+      const b = el('button', 'btn btn-secundario', `${c.nombre} · creada el ${new Date(c.creado).toLocaleDateString('es')}`);
+      b.type = 'button';
+      b.addEventListener('click', () => { guardarBase({ id: c.id, nombre: c.nombre }); verExpedientes(); });
+      caja.appendChild(b);
+    });
+    const campo = el('input', 'drive-campo');
+    campo.type = 'text';
+    campo.id = 'driveEnlace';
+    campo.placeholder = 'https://drive.google.com/drive/folders/…';
+    campo.setAttribute('aria-label', 'Enlace de la carpeta de Drive');
+    const usar = el('button', 'btn btn-primario', 'Usar esta carpeta');
+    usar.type = 'button';
+    const aceptar = async () => {
+      const m = campo.value.trim().match(/(?:folders\/|[?&]id=|^)([\w-]{15,})/);
+      if (!m) { G.aviso('Ese enlace no es de una carpeta de Drive.', 'error'); return; }
+      usar.disabled = true;
+      try {
+        const f = await (await pedir(`${API}/${m[1]}?fields=id,name,mimeType&supportsAllDrives=true`)).json();
+        if (f.mimeType !== T_CARPETA) throw new ErrorDrive('Ese enlace es de un archivo, no de una carpeta.');
+        guardarBase({ id: f.id, nombre: f.name });
+        verExpedientes();
+      } catch (e) {
+        usar.disabled = false;
+        if (e.conectar) pintarConectar(e.message); else G.aviso('No se pudo usar esa carpeta: ' + e.message, 'error');
+      }
+    };
+    usar.addEventListener('click', aceptar);
+    campo.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); aceptar(); } });
+    caja.append(campo, usar);
+    campo.focus();
+  }
+
+  function pintarLista() {
+    const boton = $('#driveCarpeta');
+    boton.hidden = false;
+    boton.textContent = base.nombre;
+    const izq = el('div', 'drive-exps');
+    const filtro = el('input', 'drive-campo');
+    filtro.type = 'search';
+    filtro.id = 'driveFiltro';
+    filtro.placeholder = 'Buscar por número o nombre…';
+    filtro.setAttribute('aria-label', 'Buscar un expediente');
+    const ul = el('div', 'drive-lista');
+    const nada = el('p', 'nota', expedientes.length ? 'Ningún expediente con ese nombre.' : 'Esta carpeta no tiene subcarpetas.');
+    expedientes.forEach((e) => {
+      const b = el('button', 'drive-exp', e.nombre);
+      b.type = 'button';
+      b.dataset.id = e.id;
+      b.title = e.nombre;
+      b.addEventListener('click', () => verExpediente(e));
+      ul.appendChild(b);
+    });
+    ul.appendChild(nada);
+    const filtrar = () => {
+      const partes = sinTildes(filtro.value).split(/\s+/).filter(Boolean);
+      let vistos = 0;
+      $$('.drive-exp', ul).forEach((b) => {
+        const t = sinTildes(b.textContent);
+        b.hidden = !partes.every((p) => t.includes(p));
+        if (!b.hidden) vistos++;
+      });
+      nada.hidden = vistos > 0;
+    };
+    filtro.addEventListener('input', filtrar);
+    filtrar();
+    izq.append(filtro, ul);
+    const der = el('div', 'drive-docs');
+    der.id = 'driveDocs';
+    der.appendChild(el('p', 'drive-vacio', 'Elige un expediente para ver sus documentos.'));
+    const dos = el('div', 'drive-dos');
+    dos.append(izq, der);
+    cuerpo.replaceChildren(dos);
+    pie.hidden = true;
+    filtro.focus();
+  }
+
+  async function verExpediente(e) {
+    const mio = ++turno;
+    abierto = e;
+    grupos = [];
+    marcados = new Set();
+    pie.hidden = true;
+    $$('.drive-exp', cuerpo).forEach((b) => b.classList.toggle('activo', b.dataset.id === e.id));
+    const der = $('#driveDocs');
+    der.replaceChildren(el('p', 'drive-vacio', 'Leyendo los documentos…'));
+    try {
+      const lista = await paquetesDe(e);
+      if (mio !== turno) return;
+      grupos = lista;
+      // viene todo marcado, menos lo que no se puede abrir y lo que ya está en el tablero
+      const ya = G.deDriveEnTablero();
+      grupos.forEach((g) => g.archivos.forEach((a) => {
+        a.sirve = seAbre(a);
+        a.ya = ya.has(a.id);
+        if (a.sirve && !a.ya) marcados.add(clave(g, a));
+      }));
+      pintarDocs();
+    } catch (err) {
+      if (mio !== turno) return;
+      if (err.conectar) { pintarError(err); return; }
+      console.error(err);
+      const otra = el('button', 'btn btn-suave', 'Reintentar');
+      otra.type = 'button';
+      otra.addEventListener('click', () => verExpediente(e));
+      der.replaceChildren(el('p', 'drive-vacio', 'No se pudieron leer los documentos: ' + err.message), otra);
+    }
+  }
+
+  function pintarDocs() {
+    const der = $('#driveDocs');
+    const cab = el('div', 'drive-docs-cab');
+    cab.appendChild(el('strong', '', abierto.nombre));
+    const todos = el('button', 'btn btn-mini', 'Todos');
+    const ninguno = el('button', 'btn btn-mini', 'Ninguno');
+    todos.type = ninguno.type = 'button';
+    const poner = (si) => { $$('.drive-doc input:not(:disabled)', der).forEach((c) => marcar(c.dataset.clave, si)); refrescar(); };
+    todos.addEventListener('click', () => poner(true));
+    ninguno.addEventListener('click', () => poner(false));
+    cab.append(todos, ninguno);
+    const partes = [cab];
+
+    grupos.forEach((g) => {
+      const caja = el('section', 'drive-paq');
+      const tit = el('label', 'drive-paq-cab');
+      const c = el('input');
+      c.type = 'checkbox';
+      c.disabled = !g.archivos.some((a) => a.sirve);
+      c.addEventListener('change', () => { g.archivos.forEach((a) => { if (a.sirve) marcar(clave(g, a), c.checked); }); refrescar(); });
+      const cuenta = el('span', 'drive-paq-cuenta');
+      tit.append(c);
+      tit.insertAdjacentHTML('beforeend', G.icono('paquete'));
+      tit.append(el('strong', '', g.nombre), cuenta);
+      caja.appendChild(tit);
+      if (!g.archivos.length) caja.appendChild(el('p', 'nota', 'Esta carpeta está vacía.'));
+      g.archivos.forEach((a) => {
+        const fila = el('div', 'drive-doc' + (a.sirve ? '' : ' no'));
+        const lab = el('label');
+        const casilla = el('input');
+        casilla.type = 'checkbox';
+        casilla.disabled = !a.sirve;
+        casilla.dataset.clave = clave(g, a);
+        casilla.addEventListener('change', () => { marcar(casilla.dataset.clave, casilla.checked); refrescar(); });
+        const nom = el('span', 'drive-doc-nombre', (a.ruta ? a.ruta + ' / ' : '') + a.nombre);
+        nom.title = nom.textContent;
+        lab.append(casilla, nom);
+        if (!a.sirve) lab.appendChild(el('span', 'drive-marca', 'no se puede abrir aquí'));
+        else if (a.ya) lab.appendChild(el('span', 'drive-marca ya', 'ya está en el tablero'));
+        fila.append(lab, el('span', 'drive-doc-peso', peso(a.peso)));
+        if (/^https:\/\//.test(a.enlace)) {
+          const ver = el('a', 'drive-ver', 'Ver');
+          ver.href = a.enlace;
+          ver.target = '_blank';
+          ver.rel = 'noopener noreferrer';
+          ver.title = 'Abrir en Drive, en otra pestaña';
+          fila.appendChild(ver);
+        }
+        caja.appendChild(fila);
+      });
+      g.refrescar = () => {
+        const sirven = g.archivos.filter((a) => a.sirve);
+        const n = sirven.filter((a) => marcados.has(clave(g, a))).length;
+        c.checked = n > 0 && n === sirven.length;
+        c.indeterminate = n > 0 && n < sirven.length;
+        cuenta.textContent = `${n} de ${g.archivos.length}`;
+      };
+      partes.push(caja);
+    });
+    if (!grupos.length) partes.push(el('p', 'drive-vacio', 'Esta carpeta está vacía.'));
+    der.replaceChildren(...partes);
+    der.scrollTop = 0;
+    refrescar();
+  }
+
+  function marcar(k, si) { if (si) marcados.add(k); else marcados.delete(k); }
+
+  const elegidos = () => grupos
+    .map((g) => ({ carpeta: g.carpeta, nombre: g.nombre, archivos: g.archivos.filter((a) => marcados.has(clave(g, a))) }))
+    .filter((g) => g.archivos.length);
+
+  /** Pone al día casillas, cuentas y botones según lo marcado. */
+  function refrescar() {
+    $$('.drive-doc input', cuerpo).forEach((c) => { c.checked = marcados.has(c.dataset.clave); });
+    grupos.forEach((g) => g.refrescar && g.refrescar());
+    const sel = elegidos();
+    const docs = sel.reduce((s, g) => s + g.archivos.length, 0);
+    const bytes = sel.reduce((s, g) => s + g.archivos.reduce((t, a) => t + a.peso, 0), 0);
+    pie.hidden = false;
+    $('#driveResumen').textContent = docs
+      ? `${docs} documento${docs === 1 ? '' : 's'} en ${sel.length} paquete${sel.length === 1 ? '' : 's'}${bytes ? ' · ' + peso(bytes) : ''}`
+      : 'Marca los documentos que quieres traer.';
+    // Con el tablero ocupado se elige dónde. Si ya tiene hojas de este mismo
+    // expediente, lo natural es completarlo; si es de otro, abrir uno nuevo.
+    const aqui = $('#driveAqui');
+    const nuevo = $('#driveNuevo');
+    const ocupado = G.estado.paginas.length > 0;
+    const mismo = !ocupado || grupos.some((g) => g.archivos.some((a) => a.ya));
+    aqui.textContent = ocupado ? 'Añadir a este tablero' : 'Traer al tablero';
+    nuevo.hidden = !ocupado;
+    aqui.className = 'btn ' + (mismo ? 'btn-primario' : 'btn-suave');
+    nuevo.className = 'btn ' + (mismo ? 'btn-suave' : 'btn-primario');
+    aqui.disabled = nuevo.disabled = !docs;
+  }
+
+  /* ---------------- traer lo marcado ---------------- */
+  async function traer(enNuevo) {
+    const exp = abierto;
+    const sel = elegidos();
+    const cola = [];
+    sel.forEach((g) => g.archivos.forEach((a) => cola.push({ g, a })));
+    if (!exp || !cola.length) return;
+    if (!conectado()) { pase = null; pintarConectar('La conexión con Google venció. Vuelve a conectar.'); return; }
+    modal.hidden = true;                      // con una ventana encima no se puede cambiar de tablero
+    if (enNuevo && !(await G.tableroEnBlanco())) { modal.hidden = false; return; }
+
+    const corte = new AbortController();
+    const faltan = [];
+    let hechos = 0;
+    const decir = () => G.progreso(`Bajando de Drive: ${hechos} de ${cola.length}…`);
+    G.cargando(true, '');
+    decir();
+    const quitarCancelar = G.ofrecerCancelar(() => corte.abort(), 0);
+    try {
+      let sig = 0;
+      const obrero = async () => {
+        while (sig < cola.length && !corte.signal.aborted) {
+          const { g, a } = cola[sig++];
+          try { a.file = await bajar(a, corte.signal); } catch (e) {
+            if (e.name === 'AbortError') return;
+            faltan.push(`${a.nombre} (${g.nombre}): ${e.message}`);
+          }
+          hechos++;
+          decir();
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(A_LA_VEZ, cola.length) }, obrero));
+      quitarCancelar();
+      if (corte.signal.aborted) { G.aviso('Se canceló: no entró ningún documento.', ''); return; }
+      const lotes = sel.map((g) => ({
+        carpeta: g.carpeta, nombre: g.nombre,
+        archivos: g.archivos.filter((a) => a.file).map((a) => ({ id: a.id, file: a.file })),
+      })).filter((g) => g.archivos.length);
+      const r = await G.traerPaquetes({ id: exp.id, nombre: exp.nombre }, lotes);
+      faltan.push(...r.errores);
+      if (r.documentos) {
+        G.aviso(`De Drive: ${r.documentos} documento(s) en ${r.paquetes} paquete(s), ${r.hojas} hoja(s).`, 'ok');
+      }
+      // lo que faltó se queda a la vista hasta cerrarlo: un expediente
+      // incompleto no puede pasar por completo
+      if (faltan.length) {
+        G.aviso(`Faltan ${faltan.length} de ${cola.length} documento(s), no entraron: ${faltan.join(' · ')}`, 'error', null, { fijo: true });
+      }
+    } catch (e) {
+      console.error(e);
+      G.aviso('No se pudo traer lo de Drive: ' + e.message, 'error');
+    } finally {
+      quitarCancelar();
+      cola.forEach(({ a }) => { delete a.file; });   // ya están en el tablero: no se guardan dos veces
+      G.cargando(false);
+    }
+  }
+
+  function abrir() {
+    if (G.cuentas && !G.cuentas.permitido('drive')) return;
+    modal.hidden = false;
+    if (location.protocol === 'file:') {
+      $('#driveCuenta').hidden = $('#driveCarpeta').hidden = true;
+      pintarMensaje('Drive funciona desde la web', 'Google no deja conectarse desde un archivo guardado en la computadora. Abre Pdflash en su página web y entra desde ahí.',
+        ['Abrir la web', () => window.open('https://renzomoran9.github.io/GRAPA/', '_blank', 'noopener'), true]);
+      return;
+    }
+    if (!conectado()) {
+      pintarConectar();
+      cargarGoogle().catch(() => {});         // para que el clic abra la ventana al instante
+      return;
+    }
+    // se vuelve donde se estaba, releyendo: puede haber llegado algo nuevo
+    const antes = abierto;
+    verExpedientes().then(() => { if (antes && expedientes.some((x) => x.id === antes.id) && $('#driveDocs')) verExpediente(antes); });
+  }
+
+  ['#btnDrive', '#btnDriveBarra', '#btnDriveInicio'].forEach((s) => {
+    const b = $(s);
+    b.hidden = false;
+    b.addEventListener('click', abrir);
+  });
+  $('#driveAqui').addEventListener('click', () => traer(false));
+  $('#driveNuevo').addEventListener('click', () => traer(true));
+  $('#driveCarpeta').addEventListener('click', () => pintarElegir());
+  $('#driveCuenta').addEventListener('click', () => entrar(true));
 })();
 
 </script>

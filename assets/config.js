@@ -20,4 +20,12 @@ window.GRAPA_CONFIG = {
   // Días que se puede seguir trabajando sin internet con los últimos
   // permisos comprobados. Pasado ese plazo, pide conectarse.
   diasSinConexion: 7,
+
+  // ---- Google Drive (assets/drive.js) ----
+  // ID de cliente OAuth, de Google Cloud ▸ Credenciales (termina en
+  // .apps.googleusercontent.com). Es público, puede ir en la página; el
+  // «secreto del cliente» NO hace falta y no va aquí. Vacío = sin Drive.
+  googleClientId: '336672885067-ki4qa38ao3ee94td3jajik4aunge9q5l.apps.googleusercontent.com',
+  // Cómo se llama en Drive la carpeta que tiene dentro los expedientes.
+  driveCarpeta: 'COTIZACIONES',
 };

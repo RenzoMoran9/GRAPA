@@ -27,6 +27,8 @@
      «botones», los que las abren desde la barra, los menús o la barra de
      selección. Lo que no esté aquí lo tiene siempre todo el mundo. */
   const FUNCIONES = [
+    // solo si Drive está configurado: si no, sería un interruptor de nada
+    ...(CFG.googleClientId ? [{ id: 'drive', grupo: 'Entrada', nombre: 'Traer de Google Drive', desc: 'Elegir cotizaciones de una carpeta de Drive y traerlas por paquetes. Cada quien entra con su cuenta de Google.', botones: ['#btnDrive', '#btnDriveBarra', '#btnDriveInicio'] }] : []),
     { id: 'expedientes', grupo: 'Entrada', nombre: 'Expedientes guardados', desc: 'Guardar un expediente para retomarlo y abrir los guardados.', secciones: ['guardados'], botones: ['#btnGuardarExp'] },
     { id: 'buscar', grupo: 'Trabajo', nombre: 'Buscar en el expediente', desc: 'Buscar palabras en todas las hojas (Ctrl+F) y leer escaneos.', secciones: ['buscar'], botones: ['#btnBuscarBarra'] },
     { id: 'revisar', grupo: 'Trabajo', nombre: 'Revisar y ubicar formatos', desc: 'Hojas en blanco o torcidas, Formatos 1 y 5, cotizaciones.', secciones: ['revisar'] },

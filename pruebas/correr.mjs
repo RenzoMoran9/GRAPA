@@ -178,7 +178,180 @@ async function pdfEscaneado(page) {
   }
 
 /* ---------------- las pruebas ---------------- */
+/**
+ * Un Google y un Drive de mentira, con la carpeta ordenada como la de verdad.
+ * Devuelve lo que se le pidió, para comprobar que solo se lee y solo lo marcado.
+ */
+async function conDrive(page, cambios) {
+  const pdf = async (t, n) => (await pdfDeTexto(page, t, n)).buffer;
+  const C = 'application/vnd.google-apps.folder';
+  const P = 'application/pdf';
+  const d = {
+    pedidos: [], bajados: [], estado: {},
+    nodos: [
+      { id: 'raizCotizaciones1', name: 'COTIZACIONES', mimeType: C, padre: 'root' },
+      { id: 'exp110', name: 'EXP 901 - CINTA DE PRUEBA', mimeType: C, padre: 'raizCotizaciones1' },
+      { id: 'exp124', name: 'EXP 902 - BANDEJA DE PRUEBA', mimeType: C, padre: 'raizCotizaciones1' },
+      { id: 'c-qmed', name: 'ZETA MEDICA S.A.C.', mimeType: C, padre: 'exp110' },
+      { id: 'c-alfa', name: 'ALFA S.R.L.', mimeType: C, padre: 'exp110' },
+      { id: 'c-eett', name: 'EETT', mimeType: C, padre: 'exp110' },
+      { id: 'c-ficha', name: 'FICHAS', mimeType: C, padre: 'c-qmed' },
+      { id: 'a-eett', name: 'EETT CINTA.pdf', mimeType: P, padre: 'c-eett', cuerpo: await pdf('EETT', 2) },
+      { id: 'a-cot', name: 'COTIZACION.pdf', mimeType: P, padre: 'c-qmed', cuerpo: await pdf('Cot Q', 1) },
+      { id: 'a-ficha', name: 'FICHA.pdf', mimeType: P, padre: 'c-ficha', cuerpo: await pdf('Ficha Q', 3) },
+      { id: 'a-rar', name: 'ANEXOS.rar', mimeType: 'application/x-rar', padre: 'c-qmed', cuerpo: Buffer.from('x') },
+      { id: 'a-alfa', name: 'COTIZACION.pdf', mimeType: P, padre: 'c-alfa', cuerpo: await pdf('Cot Alfa', 1) },
+      { id: 'a-doc', name: 'Carta', mimeType: 'application/vnd.google-apps.document', padre: 'c-alfa', cuerpo: await pdf('Carta', 1) },
+      { id: 'a-malla', name: 'COTIZACION.pdf', mimeType: P, padre: 'exp124', cuerpo: await pdf('Malla', 1) },
+    ],
+  };
+  const ctx = page.context();
+  await ctx.route('**/assets/config.js*', (r) => r.fulfill({ contentType: 'text/javascript',
+    body: 'window.GRAPA_CONFIG = ' + JSON.stringify(Object.assign({ googleClientId: 'prueba.apps.googleusercontent.com' }, cambios || {})) + ';' }));
+  await ctx.route('https://accounts.google.com/gsi/client', (r) => r.fulfill({ contentType: 'text/javascript', body: `
+    window.google = { accounts: { oauth2: {
+      hasGrantedAllScopes: (r, s) => (r.scope || '').includes(s),
+      initTokenClient: (o) => ({ requestAccessToken: () => { window.permisoPedido = o.scope;
+        setTimeout(() => o.callback({ access_token: 'pase', expires_in: 3600, scope: o.scope }), 10); } }),
+    } } };` }));
+  await ctx.route('https://www.googleapis.com/drive/v3/files**', async (r) => {
+    const u = new URL(r.request().url());
+    const cab = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cab });
+    d.pedidos.push(r.request().method() + ' ' + (r.request().headers().authorization || ''));
+    const json = (o, status) => r.fulfill({ status: status || 200, headers: cab, contentType: 'application/json', body: JSON.stringify(o) });
+    if (d.estado.vencido) return json({ error: { status: 'UNAUTHENTICATED' } }, 401);
+    const m = u.pathname.match(/files\/([^/]+)(\/export)?$/);
+    if (m) {
+      const n = d.nodos.find((x) => x.id === m[1]);
+      if (!n) return json({ error: { errors: [{ reason: 'notFound' }] } }, 404);
+      if (!m[2] && u.searchParams.get('alt') !== 'media') return json(n);
+      d.bajados.push(n.id);
+      if (d.estado.falla === n.id) return json({ error: { errors: [{ reason: 'cannotDownloadFile' }] } }, 403);
+      return r.fulfill({ headers: cab, contentType: 'application/pdf', body: n.cuerpo });
+    }
+    const q = u.searchParams.get('q');
+    const padre = (q.match(/^'([^']+)' in parents/) || [])[1];
+    const nombre = (q.match(/^name = '([^']+)'/) || [])[1];
+    const hallados = d.nodos.filter((n) => (padre ? n.padre === padre : n.name === nombre)
+      && (!/mimeType =/.test(q) || n.mimeType === C));
+    // de a uno por página: así se comprueba que se piden todas
+    const i = Number(u.searchParams.get('pageToken') || 0);
+    return json({ files: hallados.slice(i, i + 1).map(({ cuerpo, padre: _, ...n }) => ({ ...n, size: cuerpo && String(cuerpo.length), createdTime: '2026-12-20T00:00:00Z', webViewLink: 'https://drive.google.com/file/d/' + n.id })),
+      ...(i + 1 < hallados.length ? { nextPageToken: String(i + 1) } : {}) });
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.Grapa && window.Grapa.pintar);
+  await page.waitForTimeout(250);
+  return d;
+}
+/** Conecta y abre un expediente en la ventana de Drive. */
+async function abrirEnDrive(page, exp) {
+  await page.click('#btnDriveBarra');
+  const con = page.locator('.drive-mensaje .btn-primario');
+  const lista = page.locator(`.drive-exp:has-text("${exp}")`);
+  await con.or(lista).first().waitFor();
+  if (await con.count()) await con.click();
+  await lista.click();
+  await page.waitForSelector('.drive-paq');
+}
+const paquetes = (page) => page.evaluate(() => {
+  const E = window.Grapa.estado, r = [];
+  E.paginas.forEach((p) => {
+    const n = E.paquetes.get(p.paqueteId).nombre, f = E.fuentes.get(p.fuenteId).nombreCompleto;
+    let g = r[r.length - 1];
+    if (!g || g[0] !== n) r.push(g = [n]);
+    if (g[g.length - 1] !== f) g.push(f);
+  });
+  return r;
+});
+
 const PRUEBAS = {
+  async 'drive: sin configurar no aparece por ningún lado'({ page }) {
+    afirmar(await page.$$eval('#btnDrive, #btnDriveBarra, #btnDriveInicio', (x) => x.length === 3 && x.every((b) => b.hidden)), 'botones escondidos');
+  },
+
+  async 'drive: trae lo marcado, un paquete por carpeta, y Ctrl+Z lo quita de una'({ page }) {
+    const d = await conDrive(page);
+    await abrirEnDrive(page, 'EXP 901');
+    afirmar(await page.evaluate(() => window.permisoPedido) === 'https://www.googleapis.com/auth/drive.readonly', 'pide permiso solo de lectura');
+    const nombres = await page.$$eval('.drive-paq-cab strong', (x) => x.map((s) => s.textContent));
+    afirmar(nombres.join() === 'EETT,ALFA S.R.L.,ZETA MEDICA S.A.C.', 'primero la EETT, luego los postores', nombres);
+    afirmar(await page.isDisabled('.drive-doc:has-text("ANEXOS.rar") input'), 'el RAR no se puede marcar');
+    afirmar(/5 documentos en 3 paquetes/.test(await page.textContent('#driveResumen')), 'viene todo marcado', await page.textContent('#driveResumen'));
+    await page.click('.drive-doc:has-text("Carta") input');
+    await page.click('#driveAqui');
+    await esperarCarga(page);
+    const p = await paquetes(page);
+    afirmar(JSON.stringify(p) === JSON.stringify([['EETT', 'EETT CINTA.pdf'], ['ALFA S.R.L.', 'COTIZACION.pdf'],
+      ['ZETA MEDICA S.A.C.', 'COTIZACION.pdf', 'FICHA.pdf']]), 'los paquetes, en orden y con sus archivos', p);
+    afirmar(d.bajados.sort().join() === 'a-alfa,a-cot,a-eett,a-ficha', 'solo bajó lo marcado', d.bajados);
+    afirmar(d.pedidos.every((x) => x === 'GET Bearer pase'), 'solo lecturas', d.pedidos);
+    afirmar(await titulo(page) === 'EXP 901 - CINTA DE PRUEBA', 'el tablero se llama como el expediente', await titulo(page));
+    afirmar(await page.inputValue('#nombreSalida') === 'EXP 901 - CINTA DE PRUEBA', 'y el PDF también');
+    await page.keyboard.press('Control+z');
+    afirmar((await orden(page)).length === 0, 'un solo Ctrl+Z lo quita todo');
+  },
+
+  async 'drive: lo que ya está no se repite y lo nuevo del mismo postor va a su paquete'({ page }) {
+    await conDrive(page);
+    await abrirEnDrive(page, 'EXP 901');
+    await page.click('.drive-doc:has-text("FICHA.pdf") input');
+    await page.click('.drive-doc:has-text("Carta") input');
+    await page.click('#driveAqui');
+    await esperarCarga(page);
+    await abrirEnDrive(page, 'EXP 901');
+    afirmar(await page.$$eval('.drive-marca.ya', (x) => x.length) === 3, 'dice cuáles ya están');
+    afirmar(/2 documentos en 2 paquetes/.test(await page.textContent('#driveResumen')), 'solo quedan marcados los que faltan');
+    afirmar(await page.$eval('#driveAqui', (b) => b.classList.contains('btn-primario')), 'propone completar este tablero');
+    await page.click('#driveAqui');
+    await esperarCarga(page);
+    const p = await paquetes(page);
+    afirmar(JSON.stringify(p) === JSON.stringify([['EETT', 'EETT CINTA.pdf'], ['ALFA S.R.L.', 'COTIZACION.pdf', 'Carta.pdf'],
+      ['ZETA MEDICA S.A.C.', 'COTIZACION.pdf', 'FICHA.pdf']]), 'cada uno en su paquete', p);
+    // otro expediente: propone un tablero nuevo y no toca este
+    await abrirEnDrive(page, 'EXP 902');
+    afirmar(await page.$eval('#driveNuevo', (b) => b.classList.contains('btn-primario')), 'propone un tablero nuevo');
+    await page.click('#driveNuevo');
+    await esperarCarga(page);
+    afirmar((await pestanas(page)).length === 2 && (await orden(page)).length === 1, 'en su propio tablero');
+    afirmar(await titulo(page) === 'EXP 902 - BANDEJA DE PRUEBA', 'con su nombre', await titulo(page));
+  },
+
+  async 'drive: si un archivo no baja, entra el resto y queda dicho cuál falta'({ page }) {
+    const d = await conDrive(page);
+    d.estado.falla = 'a-cot';
+    await abrirEnDrive(page, 'EXP 901');
+    await page.click('#driveAqui');
+    await esperarCarga(page);
+    const aviso = await page.textContent('.aviso.fijo .aviso-texto');
+    afirmar(/Faltan 1 de 5/.test(aviso) && /COTIZACION\.pdf \(ZETA MEDICA S\.A\.C\.\)/.test(aviso), 'nombra el que falta', aviso);
+    afirmar((await orden(page)).length === 7, 'los otros cuatro entraron', (await orden(page)).length);
+    // con la conexión vencida, lo dice y ofrece volver a entrar
+    d.estado.vencido = true;
+    await page.click('#btnDriveBarra');
+    await page.waitForSelector('.drive-mensaje:has-text("venció") .btn-primario');
+    d.estado.vencido = false;
+    await page.click('.drive-mensaje .btn-primario');
+    await page.waitForSelector('.drive-exp');
+  },
+
+  async 'drive: sin carpeta COTIZACIONES, se pega el enlace de otra y la recuerda'({ page }) {
+    await conDrive(page, { driveCarpeta: 'NO EXISTE' });
+    await page.click('#btnDriveBarra');
+    await page.click('.drive-mensaje .btn-primario');
+    await page.fill('#driveEnlace', 'https://drive.google.com/drive/u/0/folders/raizCotizaciones1?usp=sharing');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.drive-exp');
+    await page.fill('#driveFiltro', 'cínta 901');
+    afirmar(await page.$$eval('.drive-exp:not([hidden])', (x) => x.length) === 1, 'el buscador no mira tildes');
+    await page.reload();
+    await page.waitForFunction(() => window.Grapa && window.Grapa.pintar);
+    await page.click('#btnDriveBarra');
+    await page.click('.drive-mensaje .btn-primario');
+    await page.waitForSelector('.drive-exp');
+  },
+
   async 'cargar: el segundo documento enciende la vista de paquetes, el tercero respeta la elegida'({ page }) {
     await abrir(page, ['Expediente', 3]);
     afirmar(await page.$$eval('#rejilla .pag', (x) => x.length) === 3, 'se ven 3 hojas');
