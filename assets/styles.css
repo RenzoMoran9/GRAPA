@@ -2063,3 +2063,50 @@ body.enfocado.fijo-riel.cajon-abierto:not(.cajon-fijo) .enf-cajon-botones{top:ca
 .doc-nombre[role="button"]{cursor:pointer;border-radius:4px}
 .doc-nombre[role="button"]:hover{text-decoration:underline;text-decoration-color:var(--texto-3);text-underline-offset:3px}
 .doc-nombre[role="button"]:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+
+/* ---------- traer de Google Drive ---------- */
+.drive-caja{height:min(720px,92vh)}
+.drive-cab-botones{display:flex;align-items:center;gap:4px;min-width:0}
+#driveCarpeta{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drive-cuerpo{flex:1;min-height:0;padding:0;gap:0}
+.drive-mensaje{margin:auto;padding:24px;width:min(460px,100%);display:flex;flex-direction:column;gap:12px;text-align:center}
+.drive-mensaje strong{font-size:15px}
+.drive-mensaje p{margin:0;color:var(--texto-2);line-height:1.5;white-space:pre-line}
+.drive-mensaje .fila-botones{justify-content:center}
+.drive-campo{width:100%;padding:7px 10px;border:1px solid var(--borde);border-radius:var(--radio-s);background:var(--fondo);color:var(--texto)}
+.drive-campo:focus{outline:2px solid var(--acento);outline-offset:-1px}
+.drive-dos{flex:1;min-height:0;display:grid;grid-template-columns:minmax(220px,340px) minmax(0,1fr)}
+.drive-exps{display:flex;flex-direction:column;gap:8px;padding:12px;border-right:1px solid var(--borde-suave);min-height:0}
+.drive-lista{overflow:auto;display:flex;flex-direction:column;gap:2px;min-height:0}
+.drive-exp{text-align:left;padding:8px 10px;border:0;border-radius:var(--radio-s);background:none;cursor:pointer;line-height:1.35;flex:none}
+.drive-exp:hover{background:var(--fondo-3)}
+.drive-exp.activo{background:var(--acento-tenue);color:var(--acento);font-weight:600}
+.drive-docs{overflow:auto;padding:12px 16px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.drive-vacio{margin:auto;color:var(--texto-3);text-align:center}
+.drive-docs-cab{display:flex;align-items:center;gap:4px}
+.drive-docs-cab strong{flex:1;min-width:0;font-size:14px}
+.drive-paq{border:1px solid var(--borde-suave);border-radius:var(--radio);overflow:hidden;flex:none}
+.drive-paq > .nota{padding:8px 12px}
+.drive-paq-cab{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--fondo-3);cursor:pointer}
+.drive-paq-cab .ico{color:var(--acento);flex:none}
+.drive-paq-cab strong{flex:1;min-width:0;overflow-wrap:anywhere}
+.drive-paq-cuenta,.drive-doc-peso{font-size:12px;color:var(--texto-3);white-space:nowrap}
+.drive-doc{display:flex;align-items:center;gap:10px;padding:0 12px}
+.drive-doc:hover{background:var(--fondo-3)}
+.drive-doc label{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:6px 0;cursor:pointer}
+.drive-doc-nombre{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drive-doc.no label{cursor:default}
+.drive-doc.no .drive-doc-nombre{color:var(--texto-3)}
+.drive-marca{flex:none;font-size:11.5px;color:var(--aviso)}
+.drive-marca.ya{color:var(--verde)}
+.drive-ver{font-size:12px;color:var(--azul)}
+.drive-caja input[type=checkbox]{accent-color:var(--acento);flex:none;margin:0}
+.drive-pie{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--borde-suave)}
+#driveResumen{flex:1;min-width:0;color:var(--texto-2)}
+@media (max-width:720px){
+  .drive-dos{grid-template-columns:1fr;grid-template-rows:minmax(120px,34%) minmax(0,1fr)}
+  .drive-exps{border-right:0;border-bottom:1px solid var(--borde-suave)}
+  .drive-pie{flex-wrap:wrap}
+  .drive-caja .modal-cabecera{flex-wrap:wrap;gap:4px}
+  #driveResumen{flex-basis:100%}
+}

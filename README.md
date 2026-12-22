@@ -580,6 +580,60 @@ hojas sueltas.
 Es solo una forma de ver y trabajar: la foliación y el PDF final salen igual.
 
 
+## Traer cotizaciones de Google Drive
+
+**Drive** (en la barra, en *Archivo* y en la pantalla de inicio) abre la carpeta
+**COTIZACIONES** de tu Drive y trae al tablero lo que elijas, ya repartido:
+
+```
+COTIZACIONES
+  EXP 901 - CINTA DE PRUEBA   ← el expediente: da nombre al tablero y al PDF
+    EETT                                ← un paquete (la EETT o el TDR van primero)
+    ZETA MEDICA S.A.C.                    ← un paquete por empresa
+```
+
+- **Tú eliges qué entra:** viene todo marcado y se desmarca por documento o por
+  empresa entera. **Ver** abre el documento en Drive antes de decidir.
+- **Dónde entra:** en este tablero o en uno nuevo. Un `Ctrl+Z` lo quita todo.
+- **Si después llega algo más**, vuelve a abrir Drive: lo que ya está en el
+  tablero sale señalado y sin marcar, y lo nuevo de una empresa va al final de
+  su paquete.
+- **Nada falta en silencio:** si un archivo no baja o no se puede abrir, entra
+  el resto y queda un aviso fijo con el nombre y la empresa del que falta.
+- Acepta lo mismo que **Abrir** (PDF, JPG, PNG, Word, Excel) y los documentos de
+  Google, que llegan en PDF. Los RAR y ZIP salen en la lista, pero no se abren.
+- **Solo lee.** El permiso que pide no deja cambiar, borrar ni subir nada. Los
+  archivos van directo de Google a tu navegador.
+- Funciona desde la web, no desde `Grapa.html`: Google no deja conectarse desde
+  un archivo suelto.
+
+### Configurarlo (una sola vez, unos 10 minutos)
+
+Mientras `googleClientId` esté vacío en [`assets/config.js`](assets/config.js),
+los botones de Drive no aparecen. En
+[console.cloud.google.com](https://console.cloud.google.com):
+
+1. Crea un proyecto (por ejemplo, «Pdflash»).
+2. En **APIs y servicios ▸ Biblioteca**, busca **Google Drive API** y pulsa
+   **Habilitar**.
+3. En la **pantalla de consentimiento de OAuth** (Google Auth Platform), pon el
+   nombre y tu correo, y elige público **Externo**.
+4. En **Público ▸ Usuarios de prueba**, agrega tu correo y el de cada compañero
+   que lo vaya a usar (hasta 100).
+5. En **Clientes ▸ Crear cliente**, tipo **Aplicación web**. En *Orígenes
+   autorizados de JavaScript* pon `https://renzomoran9.github.io` (sin
+   `/GRAPA/`) y, si usas el servidor local, `http://localhost:4180`. Las URI de
+   redirección se dejan vacías.
+6. Copia el **ID de cliente** (termina en `.apps.googleusercontent.com`) en
+   `googleClientId`. Es público. El *secreto del cliente* no se usa: no lo pongas.
+7. Sube la marca de versión, corre `node construir.mjs` y publica.
+
+La primera vez Google avisa que la app no está verificada: es la tuya, se pasa
+con **Continuar**. Mientras esté «en prueba», el permiso se vuelve a aceptar
+cada 7 días.
+
+---
+
 ## Sacar una hoja o subirla a otra web
 
 - Marcar hojas es cosa de **la casilla** de cada una, y de nada más: así no se
@@ -899,6 +953,8 @@ Pdflash **no tiene servidor** para tus documentos (las cuentas opcionales solo
 guardan correo y permisos). Los PDF se leen y se rearman dentro del navegador,
 con `pdf.js` para dibujar las páginas y `pdf-lib` para escribir el archivo
 final. Nada se sube, nada se guarda fuera de tu equipo y funciona sin conexión.
+Si usas **Drive**, los archivos bajan de Google a tu navegador; Pdflash no sube
+nada, y el permiso de Google se olvida al cerrar la pestaña.
 
 Tus firmas y expedientes guardados viven en el almacenamiento de **ese navegador
 y ese perfil de usuario**. Ojo con esto: si dos personas usan la misma
@@ -923,9 +979,10 @@ assets/
   expedientes.js      guardado del trabajo (IndexedDB) y carpeta de salida
   firmas.js           limpieza de fondo, recorte desde escaneo, dibujo
   app.js              interfaz: rejilla de páginas, arrastre, foliación, lector, dividir
+  drive.js            traer cotizaciones de Google Drive, por paquetes (solo lectura)
   guia.js             primeros pasos: recorrido guiado y expediente de ejemplo
   enfocado.js         modo enfocado: la tira de arriba, los bordes, la rueda y el zoom
-  config.js           datos de Supabase para las cuentas (vacíos = sin cuentas)
+  config.js           datos de Supabase (cuentas) y de Google (Drive); vacíos = apagados
   cuentas.js          inicio de sesión, permisos por función y panel de control
 supabase/esquema.sql  tabla de perfiles y reglas de seguridad para Supabase
 lib/                  pdf-lib, pdf.js y JSZip incluidos (ver lib/LICENCIAS.md)
@@ -945,7 +1002,7 @@ el archivo único después de tocar el código:
 node construir.mjs
 ```
 
-**Al publicar un cambio, sube la marca de versión** (`?v=20261212a` en
+**Al publicar un cambio, sube la marca de versión** (`?v=20261222a` en
 `index.html`, la misma en todas las líneas) y vuelve a armar `Grapa.html`. Esa
 marca hace que el navegador baje los archivos nuevos, y es la que mira Pdflash
 para saber que hay una versión nueva y recargarse o avisar. Son fechas con una
